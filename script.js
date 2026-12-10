@@ -32,6 +32,9 @@ function validateRange(value, min, max, name) {
   return null;
 }
 
+// ══════════════════════════════════════════════
+// Reset & Save System
+// ══════════════════════════════════════════════
 function clearInputs() {
   ['aprm', 'recirc', 'temp', 'rods', 'fuel', 'xenon'].forEach(id => {
     document.getElementById(id).value = '';
@@ -39,10 +42,86 @@ function clearInputs() {
   document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
   document.getElementById('voidOut').textContent = 'Void Coeff: —';
   document.getElementById('densityOut').textContent = 'Water Density: —';
+  hideError();
+}
+
+function resetAll() {
+  clearInputs();
+  // Hide panels
   document.getElementById('snapshotPanel').classList.remove('visible');
   document.getElementById('transientPanel').classList.remove('visible');
   document.getElementById('transientResults').classList.remove('visible');
-  hideError();
+  document.getElementById('transientResults').innerHTML = '';
+  document.getElementById('saveBanner').style.display = 'none';
+  
+  // Clear charts memory
+  activeCharts.forEach(c => c.destroy());
+  activeCharts = [];
+
+  // Restore defaults
+  document.getElementById('aprm').value = '80';
+  document.getElementById('recirc').value = '50';
+  document.getElementById('temp').value = '280';
+  document.getElementById('rods').value = '60';
+  document.getElementById('fuel').value = '54.21';
+  document.getElementById('xenon').value = '44.4';
+  
+  updatePreviews();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function saveResult() {
+  if (!SNAPSHOT || Object.keys(SNAPSHOT).length === 0) return;
+  
+  const saveData = {
+    timestamp: new Date().toLocaleString(),
+    inputs: {
+      aprm: document.getElementById('aprm').value,
+      recirc: document.getElementById('recirc').value,
+      temp: document.getElementById('temp').value,
+      rods: document.getElementById('rods').value,
+      fuel: document.getElementById('fuel').value,
+      xenon: document.getElementById('xenon').value
+    }
+  };
+
+  localStorage.setItem('rbwr_save', JSON.stringify(saveData));
+  
+  // Update UI to show saved
+  document.getElementById('saveBanner').style.display = 'block';
+  document.getElementById('saveDateText').textContent = `Saved on: ${saveData.timestamp}`;
+  alert('Calculation saved to your browser!');
+}
+
+function loadSave() {
+  const saved = localStorage.getItem('rbwr_save');
+  if (!saved) return;
+
+  const data = JSON.parse(saved);
+  document.getElementById('aprm').value = data.inputs.aprm;
+  document.getElementById('recirc').value = data.inputs.recirc;
+  document.getElementById('temp').value = data.inputs.temp;
+  document.getElementById('rods').value = data.inputs.rods;
+  document.getElementById('fuel').value = data.inputs.fuel;
+  document.getElementById('xenon').value = data.inputs.xenon;
+
+  updatePreviews();
+  calculateSnapshot();
+  document.getElementById('saveBanner').style.display = 'none';
+}
+
+function deleteSave() {
+  localStorage.removeItem('rbwr_save');
+  document.getElementById('saveBanner').style.display = 'none';
+}
+
+function checkSaveOnLoad() {
+  const saved = localStorage.getItem('rbwr_save');
+  if (saved) {
+    const data = JSON.parse(saved);
+    document.getElementById('saveBanner').style.display = 'block';
+    document.getElementById('saveDateText').textContent = `Saved on: ${data.timestamp}`;
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -442,7 +521,7 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
   const container = document.getElementById('transientResults');
   let html = '';
 
-  // ── Graphs Container ──
+  // ── Graphs Container (APRM Removed) ──
   html += `<div class="panel">
     <h2>Simulation Graphs</h2>
     
@@ -533,6 +612,11 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
     </div>
     ${buildImprovementsHTML(finalSf, snap.recirc, endBaseVoid, rodTerm, densityTerm,
                              fuelTerm, endXenonTerm, last.power*100, snap.rods, last.xenon)}
+  </div>`;
+
+  // ── Reset Button ──
+  html += `<div class="panel" style="text-align: center;">
+    <button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset Calculator & Start Over</button>
   </div>`;
 
   container.innerHTML = html;
@@ -844,3 +928,4 @@ function renderDuration(history, sfAt, snap) {
 // ══════════════════════════════════════════════
 updatePreviews();
 updateRealTimePreview();
+checkSaveOnLoad();
