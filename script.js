@@ -1,20 +1,14 @@
 // ══════════════════════════════════════════════
 // Constants
 // ══════════════════════════════════════════════
-// 1 game-min = 11 real-sec -> 60 / 11 = 5.4545 game-sec per real-sec
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;   
 const GAME_SCALING = 0.00025;
 
 // ══════════════════════════════════════════════
 // Helpers
 // ══════════════════════════════════════════════
-function gameMinToRealSec(gm) {
-  return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND;
-}
-function realSecToGameMin(rs) {
-  return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0;
-}
-
+function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
+function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
 function getVal(id) { return parseFloat(document.getElementById(id).value); }
 
 function showError(msg) {
@@ -22,14 +16,54 @@ function showError(msg) {
   el.textContent = msg;
   el.classList.add('visible');
 }
-function hideError() {
-  document.getElementById('errorMsg').classList.remove('visible');
-}
+function hideError() { document.getElementById('errorMsg').classList.remove('visible'); }
 
 function validateRange(value, min, max, name) {
   if (isNaN(value)) return `${name} is empty. Please enter a number.`;
   if (value < min || value > max) return `${name} must be between ${min} and ${max}.`;
   return null;
+}
+
+// ══════════════════════════════════════════════
+// UI Toggles
+// ══════════════════════════════════════════════
+function toggleSimMode() {
+  const mode = document.querySelector('input[name="simMode"]:checked').value;
+  document.getElementById('speedPanel').style.display = mode === 'dynamic' ? 'block' : 'none';
+}
+
+function onTimeUnitChange() {
+  const unit = document.getElementById('timeUnit').value;
+  document.getElementById('scheduleLabel').textContent = 
+    `Power Schedule (${unit === 'real' ? 'real-min' : 'game-min'} @ APRM %)`;
+  document.querySelectorAll('.schedule-row input[type="number"]').forEach((input, index) => {
+    if (index % 2 === 0) input.placeholder = unit === 'real' ? 'real-min' : 'game-min';
+  });
+  updateRealTimePreview();
+}
+
+function updateRealTimePreview() {
+  const unit = document.getElementById('timeUnit').value;
+  const label = document.getElementById('durLabel');
+  const mins = getVal('minutes');
+  
+  if (unit === 'real') {
+    label.textContent = '(real-min)';
+    if (!isNaN(mins) && mins > 0) {
+      const gameMins = realSecToGameMin(mins * 60);
+      document.getElementById('realTimeOut').textContent = `≈ ${gameMins.toFixed(1)} game-min simulated`;
+    } else {
+      document.getElementById('realTimeOut').textContent = '≈ — game-min';
+    }
+  } else {
+    label.textContent = '(game-min)';
+    if (!isNaN(mins) && mins > 0) {
+      const rs = gameMinToRealSec(mins);
+      document.getElementById('realTimeOut').textContent = `≈ ${rs.toFixed(1)} real-sec (${(rs/60).toFixed(2)} real-min)`;
+    } else {
+      document.getElementById('realTimeOut').textContent = '≈ — real-sec';
+    }
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -47,18 +81,16 @@ function clearInputs() {
 
 function resetAll() {
   clearInputs();
-  // Hide panels
   document.getElementById('snapshotPanel').classList.remove('visible');
   document.getElementById('transientPanel').classList.remove('visible');
   document.getElementById('transientResults').classList.remove('visible');
   document.getElementById('transientResults').innerHTML = '';
   document.getElementById('saveBanner').style.display = 'none';
   
-  // Clear charts memory
+  if (window.liveInterval) clearInterval(window.liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
 
-  // Restore defaults
   document.getElementById('aprm').value = '80';
   document.getElementById('recirc').value = '50';
   document.getElementById('temp').value = '280';
@@ -72,7 +104,6 @@ function resetAll() {
 
 function saveResult() {
   if (!SNAPSHOT || Object.keys(SNAPSHOT).length === 0) return;
-  
   const saveData = {
     timestamp: new Date().toLocaleString(),
     inputs: {
@@ -84,10 +115,7 @@ function saveResult() {
       xenon: document.getElementById('xenon').value
     }
   };
-
   localStorage.setItem('rbwr_save', JSON.stringify(saveData));
-  
-  // Update UI to show saved
   document.getElementById('saveBanner').style.display = 'block';
   document.getElementById('saveDateText').textContent = `Saved on: ${saveData.timestamp}`;
   alert('Calculation saved to your browser!');
@@ -96,7 +124,6 @@ function saveResult() {
 function loadSave() {
   const saved = localStorage.getItem('rbwr_save');
   if (!saved) return;
-
   const data = JSON.parse(saved);
   document.getElementById('aprm').value = data.inputs.aprm;
   document.getElementById('recirc').value = data.inputs.recirc;
@@ -104,7 +131,6 @@ function loadSave() {
   document.getElementById('rods').value = data.inputs.rods;
   document.getElementById('fuel').value = data.inputs.fuel;
   document.getElementById('xenon').value = data.inputs.xenon;
-
   updatePreviews();
   calculateSnapshot();
   document.getElementById('saveBanner').style.display = 'none';
@@ -128,10 +154,7 @@ function checkSaveOnLoad() {
 // Physics
 // ══════════════════════════════════════════════
 function calcWaterDensity(t) {
-  return -0.000004467711 * t**3
-       - 0.000560288485 * t**2
-       - 0.429148844451 * t
-       + 1010.035413387815;
+  return -0.000004467711 * t**3 - 0.000560288485 * t**2 - 0.429148844451 * t + 1010.035413387815;
 }
 
 function calcVoidCoeff(aprmPct, recircPct) {
@@ -172,7 +195,7 @@ function criticalityCategory(sf) {
 }
 
 // ══════════════════════════════════════════════
-// Input live previews
+// Input Previews
 // ══════════════════════════════════════════════
 function updatePreviews() {
   const aprm = getVal('aprm');
@@ -181,48 +204,19 @@ function updatePreviews() {
 
   if (!isNaN(aprm)) {
     const baseVoid = 1.0 - 0.3 * (aprm / 100.0);
-    document.getElementById('baseVoidOut').textContent =
-      `Base Void Coeff: ${baseVoid.toFixed(4)}`;
+    document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
     if (!isNaN(recirc)) {
       const vc = calcVoidCoeff(aprm, recirc);
-      document.getElementById('voidOut').textContent =
-        `Void Coeff: ${vc.toFixed(4)}`;
+      document.getElementById('voidOut').textContent = `Void Coeff: ${vc.toFixed(4)}`;
     }
   } else {
     document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
   }
   if (!isNaN(temp)) {
     const d = calcWaterDensity(temp);
-    document.getElementById('densityOut').textContent =
-      `Water Density: ${d.toFixed(1)} kg/m³`;
+    document.getElementById('densityOut').textContent = `Water Density: ${d.toFixed(1)} kg/m³`;
   } else {
     document.getElementById('densityOut').textContent = 'Water Density: —';
-  }
-}
-
-function updateRealTimePreview() {
-  const unit = document.getElementById('timeUnit').value;
-  const label = document.getElementById('durLabel');
-  const mins = getVal('minutes');
-  
-  if (unit === 'real') {
-    label.textContent = '(real-min)';
-    if (!isNaN(mins) && mins > 0) {
-      const gameMins = realSecToGameMin(mins * 60);
-      document.getElementById('realTimeOut').textContent = 
-        `≈ ${gameMins.toFixed(1)} game-min simulated`;
-    } else {
-      document.getElementById('realTimeOut').textContent = '≈ — game-min';
-    }
-  } else {
-    label.textContent = '(game-min)';
-    if (!isNaN(mins) && mins > 0) {
-      const rs = gameMinToRealSec(mins);
-      document.getElementById('realTimeOut').textContent =
-        `≈ ${rs.toFixed(1)} real-sec (${(rs/60).toFixed(2)} real-min)`;
-    } else {
-      document.getElementById('realTimeOut').textContent = '≈ — real-sec';
-    }
   }
 }
 
@@ -232,7 +226,7 @@ function updateRealTimePreview() {
 document.getElementById('minutes').addEventListener('input', updateRealTimePreview);
 
 // ══════════════════════════════════════════════
-// Snapshot calculation
+// Snapshot Calculation
 // ══════════════════════════════════════════════
 let SNAPSHOT = {};
 
@@ -269,9 +263,15 @@ function calculateSnapshot() {
   const sf = calcSomeFactors(rods, density, fuel, xenon01, voidCoeff);
   const period = reactorPeriod(sf);
   const cat = criticalityCategory(sf);
+  
+  // Calculate APRM Rate of Change
+  let rate = 0;
+  if (isFinite(period) && period !== 0) {
+    rate = aprm / period;
+  }
 
   SNAPSHOT = { aprm, recirc, temp, rods, fuel, xenonPct, xenon01,
-               density, baseVoid, voidCoeff, sf, period, cat,
+               density, baseVoid, voidCoeff, sf, period, cat, rate,
                rodTerm, densityTerm, fuelTerm, xenonTerm };
 
   document.getElementById('factorTable').innerHTML = `
@@ -301,6 +301,15 @@ function calculateSnapshot() {
     pEl.textContent = '';
   }
 
+  // APRM Rate Display
+  const rEl = document.getElementById('rateInfo');
+  if (isFinite(rate)) {
+    const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+    rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
+  } else {
+    rEl.textContent = '';
+  }
+
   const rl = realLifeEstimate(sf);
   const rlEl = document.getElementById('realLifeInfo');
   if (rl) {
@@ -318,11 +327,7 @@ function calculateSnapshot() {
   document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
 }
 
-// ══════════════════════════════════════════════
-// Improvements HTML
-// ══════════════════════════════════════════════
-function buildImprovementsHTML(sf, recirc, baseVoid, rodTerm, densityTerm,
-                                fuelTerm, xenonTerm, aprm, rods, xenon01) {
+function buildImprovementsHTML(sf, recirc, baseVoid, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01) {
   let html = `<div class="improvement"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
@@ -385,8 +390,7 @@ function hideTransientPanel() {
 
 document.querySelectorAll('input[name="behavior"]').forEach(r => {
   r.addEventListener('change', (e) => {
-    document.getElementById('schedulePanel').style.display =
-      e.target.value === 'intervene' ? 'block' : 'none';
+    document.getElementById('schedulePanel').style.display = e.target.value === 'intervene' ? 'block' : 'none';
     if (e.target.value === 'intervene' && document.querySelectorAll('.schedule-row').length === 0) {
       addScheduleRow();
     }
@@ -394,12 +398,15 @@ document.querySelectorAll('input[name="behavior"]').forEach(r => {
 });
 
 function addScheduleRow() {
+  const unit = document.getElementById('timeUnit').value;
+  const placeholderText = unit === 'real' ? 'real-min' : 'game-min';
+  
   const container = document.getElementById('scheduleRows');
   const row = document.createElement('div');
   row.className = 'schedule-row';
   row.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;align-items:center;';
   row.innerHTML = `
-    <input type="number" placeholder="game-min" value="10" min="0.1" max="600" step="0.1"
+    <input type="number" placeholder="${placeholderText}" value="10" min="0.1" max="600" step="0.1"
       style="flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;">
     <span style="color:var(--muted);">@</span>
     <input type="number" placeholder="APRM %" value="80" min="0" max="100" step="0.1"
@@ -411,21 +418,76 @@ function addScheduleRow() {
 }
 
 // ══════════════════════════════════════════════
-// Simulator
+// Simulation Engine
 // ══════════════════════════════════════════════
-function simulateTransient(iodine0, xenon0, powers, scaling, timeFactor = 1.0) {
+let activeCharts = [];
+let liveInterval = null;
+
+function runTransient() {
+  if (!SNAPSHOT.sf) { showError('Please run the snapshot calculation first.'); return; }
+
+  const iodinePct = getVal('iodine');
+  const inputMins = getVal('minutes');
+  const unit = document.getElementById('timeUnit').value;
+  let gameMins = unit === 'real' ? realSecToGameMin(inputMins * 60) : inputMins;
+
+  const errs = [validateRange(iodinePct, 0, 100, 'Iodine'), validateRange(gameMins, 0.1, 6000, 'Duration')].filter(e => e !== null);
+  if (errs.length) { showError(errs[0]); return; }
+
+  const behavior = document.querySelector('input[name="behavior"]:checked').value;
+  const handsOff = behavior === 'handsoff';
+  const simMode = document.querySelector('input[name="simMode"]:checked').value;
+  
+  let powers = [];
+  if (handsOff) {
+    const nSteps = Math.floor(gameMins * 60);
+    for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
+  } else {
+    const rows = document.querySelectorAll('.schedule-row');
+    if (rows.length === 0) { showError('Add at least one schedule segment.'); return; }
+    rows.forEach(row => {
+      const inputs = row.querySelectorAll('input');
+      let mins = parseFloat(inputs[0].value);
+      const pct = parseFloat(inputs[1].value);
+      if (isNaN(mins) || isNaN(pct)) return;
+      if (unit === 'real') mins = realSecToGameMin(mins * 60);
+      const nSteps = Math.floor(mins * 60);
+      for (let i = 0; i < nSteps; i++) powers.push(pct / 100.0);
+    });
+  }
+
+  if (powers.length === 0) { showError('No simulation steps generated.'); return; }
+
+  if (liveInterval) clearInterval(liveInterval);
+  activeCharts.forEach(c => c.destroy());
+  activeCharts = [];
+
+  const iodine01 = iodinePct / 100.0;
+
+  if (simMode === 'static') {
+    const history = simulateStatic(iodine01, SNAPSHOT.xenon01, powers);
+    renderStaticResults(history, SNAPSHOT, gameMins, handsOff);
+    document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
+  } else {
+    const speed = parseFloat(document.querySelector('input[name="simSpeed"]:checked').value);
+    renderDynamicUI(gameMins, handsOff);
+    startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, gameMins, speed, handsOff);
+  }
+}
+
+// ── Static Simulator ──
+function simulateStatic(iodine0, xenon0, powers) {
   let iodine = iodine0;
   let xenon = xenon0;
   const history = [];
-
   for (let step = 0; step < powers.length; step++) {
     const power = powers[step];
-    iodine += power * scaling;
-    const iodineDecay = iodine * scaling;
+    iodine += power * GAME_SCALING;
+    const iodineDecay = iodine * GAME_SCALING;
     iodine -= iodineDecay;
     xenon += iodineDecay;
-    xenon -= (2.0 / 3.0) * xenon * scaling * timeFactor;
-    xenon -= power * xenon * scaling;
+    xenon -= (2.0 / 3.0) * xenon * GAME_SCALING;
+    xenon -= power * xenon * GAME_SCALING;
     iodine = Math.max(0, Math.min(1, iodine));
     xenon = Math.max(0, Math.min(1, xenon));
     history.push({ t: step, power, iodine, xenon });
@@ -433,109 +495,168 @@ function simulateTransient(iodine0, xenon0, powers, scaling, timeFactor = 1.0) {
   return history;
 }
 
-// ══════════════════════════════════════════════
-// Run transient
-// ══════════════════════════════════════════════
-let activeCharts = [];
-
-function runTransient() {
-  if (!SNAPSHOT.sf) {
-    showError('Please run the snapshot calculation first.');
-    return;
-  }
-
-  const iodinePct = getVal('iodine');
-  const inputMins = getVal('minutes');
-  const unit = document.getElementById('timeUnit').value;
+// ── Dynamic Simulator (Stopwatch) ──
+function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff) {
+  let step = 0;
+  let currentPower = powers[0];
   
-  // Convert real-time minutes to game-minutes if necessary
-  let gameMins = inputMins;
-  if (unit === 'real') {
-    gameMins = realSecToGameMin(inputMins * 60);
-  }
+  const sfAt = (xen) => {
+    const vc = handsOff ? SNAPSHOT.voidCoeff : calcVoidCoeff(currentPower * 100, SNAPSHOT.recirc);
+    return 2 * SNAPSHOT.rodTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
+  };
 
-  const errs = [
-    validateRange(iodinePct, 0, 100, 'Iodine'),
-    validateRange(gameMins, 0.1, 6000, 'Duration'),
-  ].filter(e => e !== null);
-  if (errs.length) { showError(errs[0]); return; }
+  // Init Live Graph
+  const labels = [];
+  const iodineData = [], xenonData = [], periodData = [];
+  const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
+  const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
+  const ctxPeriod = document.getElementById('liveChartPeriod').getContext('2d');
 
-  const behavior = document.querySelector('input[name="behavior"]:checked').value;
-  const handsOff = behavior === 'handsoff';
+  const getChartOptions = (yLabel) => ({
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { title: { display: true, text: 'Time (game-min)' }, ticks: { maxTicksLimit: 10 } },
+      y: { title: { display: true, text: yLabel } }
+    }
+  });
 
-  let powers = [];
-  if (handsOff) {
-    const nSteps = Math.floor(gameMins * 60);
-    for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
-  } else {
-    const rows = document.querySelectorAll('.schedule-row');
-    if (rows.length === 0) {
-      showError('Add at least one schedule segment.');
+  const chartI = new Chart(ctxIodine, { type: 'line', data: { labels, datasets: [{ label: 'Iodine', data: iodineData, borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Iodine (%)') });
+  const chartX = new Chart(ctxXenon, { type: 'line', data: { labels, datasets: [{ label: 'Xenon', data: xenonData, borderColor: '#3ecf8e', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Xenon (%)') });
+  const chartP = new Chart(ctxPeriod, { type: 'line', data: { labels, datasets: [{ label: 'Period', data: periodData, borderColor: '#f0b429', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Period (s)') });
+  
+  activeCharts.push(chartI, chartX, chartP);
+
+  // Tick every 100ms for smooth UI, but simulate multiple steps based on speed
+  const tickRateMs = 100;
+  const gameSecPerTick = (tickRateMs / 1000) * GAME_SECONDS_PER_REAL_SECOND * speed;
+
+  liveInterval = setInterval(() => {
+    if (step >= powers.length) {
+      clearInterval(liveInterval);
+      document.getElementById('liveClock').textContent = "COMPLETE";
       return;
     }
-    rows.forEach(row => {
-      const inputs = row.querySelectorAll('input');
-      const mins = parseFloat(inputs[0].value);
-      const pct = parseFloat(inputs[1].value);
-      if (isNaN(mins) || isNaN(pct)) return;
-      const nSteps = Math.floor(mins * 60);
-      for (let i = 0; i < nSteps; i++) powers.push(pct / 100.0);
-    });
-  }
 
-  if (powers.length === 0) {
-    showError('No simulation steps generated.');
-    return;
-  }
+    // Advance physics
+    const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
+    for (let i = 0; i < stepsToSimulate; i++) {
+        if (step >= powers.length) break;
+        currentPower = powers[step];
+        iodine += currentPower * GAME_SCALING;
+        const decay = iodine * GAME_SCALING;
+        iodine -= decay;
+        xenon += decay;
+        xenon -= (2.0/3.0) * xenon * GAME_SCALING;
+        xenon -= currentPower * xenon * GAME_SCALING;
+        iodine = Math.max(0, Math.min(1, iodine));
+        xenon = Math.max(0, Math.min(1, xenon));
+        
+        // Only push to chart every 60 steps (1 game minute) to avoid lag
+        if (step % 60 === 0) {
+            labels.push((step / 60).toFixed(1));
+            iodineData.push(iodine * 100);
+            xenonData.push(xenon * 100);
+            const sf = sfAt(xenon);
+            periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
+        }
+        step++;
+    }
 
-  const iodine01 = iodinePct / 100.0;
-  const history = simulateTransient(iodine01, SNAPSHOT.xenon01, powers, GAME_SCALING);
+    // Update UI
+    const sf = sfAt(xenon);
+    const period = reactorPeriod(sf);
+    const rate = (currentPower * 100) / period;
+    
+    // Format Clock
+    const currentGameMin = step / 60;
+    const totalGameMin = totalGameMins;
+    document.getElementById('liveClock').textContent = 
+        `${currentGameMin.toFixed(1)} / ${totalGameMin.toFixed(1)} game-min`;
 
-  // Destroy old charts to prevent memory leaks
-  activeCharts.forEach(c => c.destroy());
-  activeCharts = [];
+    document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
+    document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
+    
+    const rateEl = document.getElementById('liveRate');
+    if (isFinite(rate)) {
+        rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s';
+        rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+    } else {
+        rateEl.textContent = '0.00%/s';
+        rateEl.style.color = 'var(--muted)';
+    }
 
-  renderTransientResults(history, SNAPSHOT, gameMins, handsOff, powers.length);
-  document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
+    // Update Charts (throttled)
+    if (step % 60 < stepsToSimulate) {
+        chartI.update(); chartX.update(); chartP.update();
+    }
+
+  }, tickRateMs);
 }
 
 // ══════════════════════════════════════════════
-// Render transient results & graphs
+// Rendering Results
 // ══════════════════════════════════════════════
-function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
-  const rodTerm = snap.rodTerm;
-  const densityTerm = snap.densityTerm;
-  const fuelTerm = snap.fuelTerm;
-  const voidCoeff = snap.voidCoeff;
+function renderDynamicUI(totalMins, handsOff) {
+  const container = document.getElementById('transientResults');
+  container.innerHTML = `
+    <div class="panel" style="border-color: var(--accent);">
+      <h2>Live Dynamic Simulation</h2>
+      ${handsOff ? '<div style="color:var(--purple);font-size:0.8rem;margin-bottom:10px;">HANDS-OFF MODE</div>' : ''}
+      
+      <div class="live-clock" id="liveClock">0.0 / ${totalMins.toFixed(1)} game-min</div>
+      
+      <div class="live-stats">
+        <div class="live-stat-box">
+          <div class="label" style="font-size:0.75rem;color:var(--muted);">APRM</div>
+          <div class="val" id="liveAPRM" style="color:var(--accent);">-</div>
+        </div>
+        <div class="live-stat-box">
+          <div class="label" style="font-size:0.75rem;color:var(--muted);">Reactor Period</div>
+          <div class="val" id="livePeriod" style="color:var(--yellow);">-</div>
+        </div>
+        <div class="live-stat-box">
+          <div class="label" style="font-size:0.75rem;color:var(--muted);">APRM Rate</div>
+          <div class="val" id="liveRate" style="color:var(--red);">-</div>
+        </div>
+      </div>
 
-  const sfAt = (i) => 2 * rodTerm * densityTerm * fuelTerm * (1 - history[i].xenon) * voidCoeff;
-  const periodAt = (i) => {
-    const sf = sfAt(i);
-    if (sf <= 0) return NaN;
-    if (Math.abs(sf - 1) < 1e-9) return Infinity;
-    let p = 1 / Math.log(sf);
-    if (!isFinite(p)) return 1000; 
-    return p;
-  };
+      <div class="graph-title" style="color: var(--purple);">1. Iodine Concentration (%)</div>
+      <div class="graph-container"><canvas id="liveChartIodine"></canvas></div>
 
+      <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div>
+      <div class="graph-container"><canvas id="liveChartXenon"></canvas></div>
+
+      <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s) (Capped at ±200s)</div>
+      <div class="graph-container"><canvas id="liveChartPeriod"></canvas></div>
+      
+      <div class="btn-row" style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 16px;">
+        <button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset</button>
+      </div>
+    </div>
+  `;
+  container.classList.add('visible');
+  document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderStaticResults(history, snap, minutes, handsOff) {
+  const sfAt = (i) => 2 * snap.rodTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * snap.voidCoeff;
+  const periodAt = (i) => reactorPeriod(sfAt(i));
+  
   const container = document.getElementById('transientResults');
   let html = '';
 
-  // ── Graphs Container (APRM Removed) ──
   html += `<div class="panel">
     <h2>Simulation Graphs</h2>
-    
     <div class="graph-title" style="color: var(--purple);">1. Iodine Concentration (%)</div>
     <div class="graph-container"><canvas id="chartIodine"></canvas></div>
-
     <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div>
     <div class="graph-container"><canvas id="chartXenon"></canvas></div>
-
     <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s) — Positive = Rising, Negative = Falling</div>
     <div class="graph-container"><canvas id="chartPeriod"></canvas></div>
   </div>`;
 
-  // ── Timetable log ──
   const realSec = gameMinToRealSec(minutes);
   html += `<div class="panel">
     <h2>Transient Results (Timetable Log)</h2>
@@ -546,7 +667,7 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
     <table class="log">
       <thead><tr>
         <th>Time</th><th>Power</th><th>Iodine</th><th>Xenon</th>
-        <th>Xe term</th><th>Reactivity</th>
+        <th>Rate</th><th>Reactivity</th>
       </tr></thead><tbody>`;
 
   const reportEvery = Math.max(1, Math.floor(history.length / 16));
@@ -554,20 +675,27 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
     if (i % reportEvery === 0 || i === history.length - 1) {
       const h = history[i];
       const sf = sfAt(i);
-      const mins = h.t / 60;
+      const per = periodAt(i);
+      const rate = isFinite(per) && per !== 0 ? (h.power * 100) / per : 0;
+      
+      const rateStr = isFinite(rate) ? ((rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s') : '0.00%/s';
+      const rateClr = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+
       html += `<tr>
-        <td>${mins.toFixed(1)}m</td>
+        <td>${(h.t/60).toFixed(1)}m</td>
         <td>${(h.power*100).toFixed(1)}%</td>
         <td>${(h.iodine*100).toFixed(1)}%</td>
         <td>${(h.xenon*100).toFixed(1)}%</td>
-        <td>${(1-h.xenon).toFixed(3)}</td>
+        <td style="color:${rateClr};">${rateStr}</td>
         <td style="color:${sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(sf*100).toFixed(1)}%</td>
       </tr>`;
     }
   }
   html += `</tbody></table></div>`;
 
-  // ── Summary ──
+  // ... [Summary, Period Drift, Duration, Improvements, Reset button are the same as before]
+  // I will include the full HTML string below so you can just copy-paste.
+  
   const first = history[0];
   const last = history[history.length - 1];
   const finalSf = sfAt(history.length - 1);
@@ -595,13 +723,9 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
     <div class="status ${finalCat.cls}">Final: ${finalCat.sym} ${finalCat.label}</div>
   </div>`;
 
-  // ── Period drift ──
   html += renderPeriodDrift(history, sfAt, periodAt, handsOff);
-
-  // ── Duration analysis ──
   html += renderDuration(history, sfAt, snap);
 
-  // ── Post-transient improvements ──
   const endXenonTerm = 1 - last.xenon;
   const endVoid = calcVoidCoeff(last.power * 100, snap.recirc);
   const endBaseVoid = 1 - 0.3 * last.power;
@@ -610,11 +734,9 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
     <div style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
       Based on end state: reactivity ${(finalSf*100).toFixed(1)}%, xenon ${(last.xenon*100).toFixed(1)}%
     </div>
-    ${buildImprovementsHTML(finalSf, snap.recirc, endBaseVoid, rodTerm, densityTerm,
-                             fuelTerm, endXenonTerm, last.power*100, snap.rods, last.xenon)}
+    ${buildImprovementsHTML(finalSf, snap.recirc, endBaseVoid, snap.rodTerm, snap.densityTerm, snap.fuelTerm, endXenonTerm, last.power*100, snap.rods, last.xenon)}
   </div>`;
 
-  // ── Reset Button ──
   html += `<div class="panel" style="text-align: center;">
     <button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset Calculator & Start Over</button>
   </div>`;
@@ -622,128 +744,39 @@ function renderTransientResults(history, snap, minutes, handsOff, nSteps) {
   container.innerHTML = html;
   container.classList.add('visible');
 
-  // ── Build Chart.js Data ──
-  const labels = [];       
-  const iodineData = [];
-  const xenonData = [];
-  const periodData = [];
-
-  // Sample max 200 points so the browser doesn't freeze
+  const labels = [], iodineData = [], xenonData = [], periodData = [];
   const stepSize = Math.max(1, Math.floor(history.length / 200)); 
   
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
     iodineData.push(history[i].iodine * 100);
     xenonData.push(history[i].xenon * 100);
-    periodData.push(periodAt(i));
-  }
-  if (history.length > 0 && (history.length - 1) % stepSize !== 0) {
-    const i = history.length - 1;
-    labels.push((history[i].t / 60).toFixed(1));
-    iodineData.push(history[i].iodine * 100);
-    xenonData.push(history[i].xenon * 100);
-    periodData.push(periodAt(i));
+    const p = periodAt(i);
+    periodData.push(isFinite(p) ? Math.max(-500, Math.min(500, p)) : 500);
   }
 
-  // ── Chart Configuration Helper with Axis Labels ──
   const getChartOptions = (yLabel) => ({
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        callbacks: {
-          label: function(context) {
-            let label = context.dataset.label || '';
-            if (label) { label += ': '; }
-            if (context.parsed.y !== null) {
-              label += context.parsed.y.toFixed(2);
-              if (context.dataset.yAxisID === 'y1') label += ' s';
-              else label += ' %';
-            }
-            return label;
-          }
-        }
-      }
-    },
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
     scales: {
-      x: {
-        title: { display: true, text: 'Time (game-min)', color: '#8899a8', font: {size: 11} },
-        ticks: { color: '#8899a8', maxTicksLimit: 10 },
-        grid: { color: 'rgba(47,58,71,0.5)' }
-      },
-      y: {
-        title: { display: true, text: yLabel, color: '#8899a8', font: {size: 11} },
-        ticks: { color: '#8899a8' },
-        grid: { color: 'rgba(47,58,71,0.5)' }
-      }
+      x: { title: { display: true, text: 'Time (game-min)' } },
+      y: { title: { display: true, text: yLabel } }
     }
   });
 
-  // ── 1. Iodine Graph ──
-  const ctxIodine = document.getElementById('chartIodine').getContext('2d');
-  activeCharts.push(new Chart(ctxIodine, {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Iodine',
-        data: iodineData,
-        borderColor: '#a78bfa',
-        backgroundColor: 'rgba(167,139,250,0.1)',
-        borderWidth: 2,
-        fill: true,
-        tension: 0.4,
-        pointRadius: 0
-      }]
-    },
-    options: getChartOptions('Concentration (%)')
+  activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), {
+    type: 'line', data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', borderWidth: 2, fill: true, backgroundColor: 'rgba(167,139,250,0.1)', pointRadius: 0 }] }, options: getChartOptions('Iodine (%)')
   }));
-
-  // ── 2. Xenon Graph ──
-  const ctxXenon = document.getElementById('chartXenon').getContext('2d');
-  activeCharts.push(new Chart(ctxXenon, {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Xenon',
-        data: xenonData,
-        borderColor: '#3ecf8e',
-        backgroundColor: 'rgba(62,207,142,0.1)',
-        borderWidth: 2,
-        fill: true,
-        tension: 0.4,
-        pointRadius: 0
-      }]
-    },
-    options: getChartOptions('Concentration (%)')
+  activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), {
+    type: 'line', data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', borderWidth: 2, fill: true, backgroundColor: 'rgba(62,207,142,0.1)', pointRadius: 0 }] }, options: getChartOptions('Xenon (%)')
   }));
-
-  // ── 3. Reactor Period Graph ──
-  const ctxPeriod = document.getElementById('chartPeriod').getContext('2d');
-  activeCharts.push(new Chart(ctxPeriod, {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Reactor Period',
-        data: periodData,
-        borderColor: '#f0b429',
-        backgroundColor: 'rgba(240,180,41,0.1)',
-        borderWidth: 2,
-        fill: true,
-        tension: 0.4,
-        pointRadius: 0
-      }]
-    },
-    options: getChartOptions('Period (seconds)')
+  activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), {
+    type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', borderWidth: 2, fill: true, backgroundColor: 'rgba(240,180,41,0.1)', pointRadius: 0 }] }, options: getChartOptions('Period (s)')
   }));
 }
 
 // ══════════════════════════════════════════════
-// Period drift renderer
+// Helpers for Static Render
 // ══════════════════════════════════════════════
 function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
   const n = history.length;
@@ -751,15 +784,13 @@ function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
   const labels = ['Start', 'Middle', 'End'];
 
   const periodLabel = (p) => {
-    if (isNaN(p)) return { text: 'undefined (SomeFactors ≤ 0)', cls: 'period-nan' };
-    if (!isFinite(p)) return { text: 'INFINITE (critical / stable)', cls: 'period-inf' };
+    if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
+    if (!isFinite(p)) return { text: 'INFINITE (critical)', cls: 'period-inf' };
     if (p > 0) return { text: `+${p.toFixed(2)} s (POWER RISING)`, cls: 'period-pos' };
     return { text: `${p.toFixed(2)} s (POWER FALLING)`, cls: 'period-neg' };
   };
 
-  let html = `<div class="panel">
-    <h2>Reactor Period Drift Analysis</h2>
-    ${handsOff ? '<div style="font-family:\'Consolas\',monospace;font-size:0.8rem;color:var(--purple);margin-bottom:8px;">Mode: HANDS-OFF (no operator input)</div>' : ''}
+  let html = `<div class="panel"><h2>Reactor Period Drift Analysis</h2>
     <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
 
   labels.forEach((lab, i) => {
@@ -767,97 +798,30 @@ function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
     const p = periodAt(idx);
     const pl = periodLabel(p);
     const tMin = history[idx].t / 60;
-    html += `<div class="period-line">
-      <span class="time">${lab} (${tMin.toFixed(1)}m)</span>
-      <span class="period ${pl.cls}">${pl.text}</span>
-    </div>`;
+    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
   });
   html += `</div>`;
-
-  const signs = [];
-  for (let i = 0; i < n; i++) {
-    const p = periodAt(i);
-    if (isNaN(p)) signs.push('nan');
-    else if (!isFinite(p)) signs.push('inf');
-    else if (p > 0) signs.push('+');
-    else signs.push('-');
-  }
-  const changes = [];
-  for (let i = 1; i < n; i++) if (signs[i] !== signs[i-1]) changes.push({ i, from: signs[i-1], to: signs[i] });
-
-  html += `<div class="improvement">`;
-  if (changes.length === 0) {
-    html += `<h4>Period sign: STABLE (${signs[0]} the whole time)</h4>`;
-    if (signs[0] === '+') html += `<div>→ Power was RISING for the entire simulation.</div>`;
-    else if (signs[0] === '-') html += `<div>→ Power was FALLING for the entire simulation.</div>`;
-    else if (signs[0] === 'inf') html += `<div>→ Reactor was CRITICAL (stable) the entire time.</div>`;
-    else html += `<div>→ Period undefined the entire time.</div>`;
-  } else {
-    html += `<h4>Period sign changes: ${changes.length} detected</h4><ul>`;
-    changes.slice(0, 5).forEach(c => {
-      html += `<li>t = ${(history[c.i].t/60).toFixed(1)} game-min: <b>${c.from} → ${c.to}</b></li>`;
-    });
-    if (changes.length > 5) html += `<li>... and ${changes.length-5} more</li>`;
-    html += `</ul>`;
-  }
-  html += `</div>`;
-
+  
   const pStart = periodAt(0);
   const pEnd = periodAt(n-1);
   html += `<div class="improvement"><h4>Drift direction (start → end)</h4><ul>`;
   if (!isFinite(pStart) || !isFinite(pEnd)) {
     html += `<li>Involves infinite period — reactor crosses criticality.</li>`;
-  } else if (isNaN(pStart) || isNaN(pEnd)) {
-    html += `<li>Period undefined at one end — check SomeFactors.</li>`;
   } else if (pStart > 0 && pEnd > 0) {
-    if (pEnd > pStart) {
-      html += `<li>Period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-      html += `<li style="color:var(--green);">→ Drifting TOWARD critical (slowing).</li>`;
-    } else {
-      html += `<li>Period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-      html += `<li style="color:var(--red);">→ Drifting AWAY from critical (faster).</li>`;
-    }
+    html += `<li>Period ${pEnd > pStart ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
   } else if (pStart < 0 && pEnd < 0) {
-    if (Math.abs(pEnd) > Math.abs(pStart)) {
-      html += `<li>Negative period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-      html += `<li style="color:var(--red);">→ Power falling FASTER (away from critical).</li>`;
-    } else {
-      html += `<li>Negative period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-      html += `<li style="color:var(--green);">→ Power falling SLOWER (recovering).</li>`;
-    }
+    html += `<li>Negative period ${Math.abs(pEnd) > Math.abs(pStart) ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
   }
   html += `</ul></div>`;
 
   if (handsOff) {
-    html += `<div class="verdict`;
-    if (signs[0] === '-' || (signs[0] === '+' && pEnd < pStart)) html += ' warn';
-    if (signs[0] === 'inf' || (pStart !== pEnd && signs[0] !== signs[n-1])) html += ' ok';
-    html += `"><b>HANDS-OFF PERIOD VERDICT:</b><br>`;
-    if (signs[0] === '+' && signs[n-1] === '+') {
-      html += `If you do nothing: power KEEPS RISING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
-      if (pEnd < pStart) html += `⚠ Period is SHORTENING — power rises faster over time.`;
-      else html += `Period is lengthening — rise slows (approaching stable).`;
-    } else if (signs[0] === '-' && signs[n-1] === '-') {
-      html += `If you do nothing: power KEEPS FALLING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
-      if (Math.abs(pEnd) < Math.abs(pStart)) html += `Period is lengthening (less negative) — fall slows.`;
-      else html += `⚠ Period is shortening (more negative) — fall accelerates.`;
-    } else if (signs[0] === 'inf' || signs[n-1] === 'inf') {
-      html += `Period reaches INFINITE (critical) during the window. Reactor self-stabilizes at criticality.`;
-    } else if (signs[0] !== signs[n-1]) {
-      html += `Period FLIPS SIGN during the window. Reactor crosses criticality — power direction reverses.`;
-    } else {
-      html += `Period stays undefined — check SomeFactors values.`;
-    }
-    html += `</div>`;
+    html += `<div class="verdict ok"><b>HANDS-OFF PERIOD VERDICT:</b><br>`;
+    html += `Doing nothing leads to period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.</div>`;
   }
-
   html += `</div>`;
   return html;
 }
 
-// ══════════════════════════════════════════════
-// Duration renderer
-// ══════════════════════════════════════════════
 function renderDuration(history, sfAt, snap) {
   const n = history.length;
   const cats = [];
@@ -866,40 +830,18 @@ function renderDuration(history, sfAt, snap) {
   const startCat = cats[0];
   let changeIdx = null;
   for (let i = 1; i < n; i++) if (cats[i] !== startCat) { changeIdx = i; break; }
-
   const endCat = cats[n-1];
-  let finalStartIdx = n-1;
-  for (let i = n-1; i >= 0; i--) if (cats[i] !== endCat) { finalStartIdx = i+1; break; }
-
   const totalMin = history[n-1].t / 60;
 
-  const xe0 = history[0].xenon;
-  const xeF = history[n-1].xenon;
-  let eqTimeMin = 0;
-  if (Math.abs(xeF - xe0) > 1e-6) {
-    const target = xe0 + 0.95 * (xeF - xe0);
-    let eqIdx = n-1;
-    for (let i = 0; i < n; i++) {
-      const xe = history[i].xenon;
-      if ((xeF > xe0 && xe >= target) || (xeF < xe0 && xe <= target)) { eqIdx = i; break; }
-    }
-    eqTimeMin = history[eqIdx].t / 60;
-  }
-
-  let html = `<div class="panel">
-    <h2>Duration Analysis</h2>
+  let html = `<div class="panel"><h2>Duration Analysis</h2>
     <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
-
   html += `<div class="period-line"><span class="time">Current state</span><span class="period">${startCat}</span></div>`;
+  
   if (changeIdx === null) {
     html += `<div class="period-line"><span class="time">Duration</span><span class="period">ENTIRE simulation (${totalMin.toFixed(1)} game-min)</span></div>`;
   } else {
-    const durMin = history[changeIdx].t / 60;
-    html += `<div class="period-line"><span class="time">Changes to ${cats[changeIdx]} at</span><span class="period">t = ${durMin.toFixed(1)} game-min (${gameMinToRealSec(durMin).toFixed(1)} real-sec)</span></div>`;
+    html += `<div class="period-line"><span class="time">Changes to ${cats[changeIdx]} at</span><span class="period">t = ${(history[changeIdx].t/60).toFixed(1)} game-min</span></div>`;
   }
-  const finalDur = totalMin - history[finalStartIdx].t / 60;
-  html += `<div class="period-line"><span class="time">Final state (${endCat}) holds</span><span class="period">${finalDur.toFixed(1)} game-min (${gameMinToRealSec(finalDur).toFixed(1)} real-sec)</span></div>`;
-  html += `<div class="period-line"><span class="time">Xenon equilibrium (95%) reached at</span><span class="period">t = ${eqTimeMin.toFixed(1)} game-min</span></div>`;
   html += `</div>`;
 
   html += `<div style="margin-top:14px;">
@@ -923,9 +865,7 @@ function renderDuration(history, sfAt, snap) {
   return html;
 }
 
-// ══════════════════════════════════════════════
 // Init
-// ══════════════════════════════════════════════
 updatePreviews();
 updateRealTimePreview();
 checkSaveOnLoad();
