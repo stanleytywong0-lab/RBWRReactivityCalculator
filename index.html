@@ -11,7 +11,7 @@
 <body>
 <div class="container">
   
-  <!-- Save System Banner (Hidden by default) -->
+  <!-- Save System Banner -->
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
@@ -84,6 +84,8 @@
     </div>
     <div class="status" id="statusBadge"></div>
     <div id="periodInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;"></div>
+    <!-- NEW: APRM Rate of Change -->
+    <div id="rateInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;font-weight:bold;"></div>
     <div id="realLifeInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);"></div>
 
     <div class="sub-section">
@@ -111,7 +113,7 @@
       
       <div class="field">
         <label for="timeUnit">Time Unit</label>
-        <select id="timeUnit" onchange="updateRealTimePreview()">
+        <select id="timeUnit" onchange="onTimeUnitChange()">
           <option value="game">Game-minutes</option>
           <option value="real">Real-time minutes</option>
         </select>
@@ -134,25 +136,60 @@
           <input type="radio" name="behavior" value="handsoff" checked>
           <div>
             <div class="label">HANDS-OFF — leave the reactor alone</div>
-            <div class="desc">No operator input. Power is held at the current APRM. Only xenon/iodine evolve.</div>
+            <div class="desc">Power is held at the current APRM. Only xenon/iodine evolve.</div>
           </div>
         </label>
         <label class="radio-option">
           <input type="radio" name="behavior" value="intervene">
           <div>
             <div class="label">INTERVENE — custom power schedule</div>
-            <div class="desc">You change power during the simulation (e.g. ramp down, bump up).</div>
+            <div class="desc">You change power during the simulation.</div>
           </div>
         </label>
       </div>
     </div>
 
     <div id="schedulePanel" style="display:none;margin-top:16px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">
         Power Schedule (game-min @ APRM %)
       </label>
       <div id="scheduleRows"></div>
       <button class="secondary" onclick="addScheduleRow()" style="margin-top:8px;">+ Add Segment</button>
+    </div>
+
+    <!-- NEW: Simulation Mode (Static vs Dynamic) -->
+    <div style="margin-top:18px;">
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
+        Simulation Mode
+      </label>
+      <div class="radio-group">
+        <label class="radio-option">
+          <input type="radio" name="simMode" value="static" checked onchange="toggleSimMode()">
+          <div>
+            <div class="label">⚡ Static Result (Instant)</div>
+            <div class="desc">Calculates the entire timeline immediately.</div>
+          </div>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="simMode" value="dynamic" onchange="toggleSimMode()">
+          <div>
+            <div class="label">⏱️ Dynamic Stopwatch (Live)</div>
+            <div class="desc">Simulates the reactor in real-time with a live stopwatch.</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- NEW: Speed Selector (Hidden by default) -->
+    <div id="speedPanel" style="display:none; margin-top:16px; background: var(--panel-2); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
+      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">
+        Simulation Speed
+      </label>
+      <div style="display:flex; gap:16px;">
+        <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1" checked> 1x (Real-time)</label>
+        <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1.5"> 1.5x Faster</label>
+        <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="2"> 2x Faster</label>
+      </div>
     </div>
 
     <div class="btn-row" style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 16px;">
