@@ -528,7 +528,7 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
   
   activeCharts.push(chartI, chartX, chartP);
 
-  // Tick every 100ms for smooth UI, but simulate multiple steps based on speed
+  // Tick every 100ms for smooth UI
   const tickRateMs = 100;
   const gameSecPerTick = (tickRateMs / 1000) * GAME_SECONDS_PER_REAL_SECOND * speed;
 
@@ -553,9 +553,10 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
         iodine = Math.max(0, Math.min(1, iodine));
         xenon = Math.max(0, Math.min(1, xenon));
         
-        // Only push to chart every 60 steps (1 game minute) to avoid lag
-        if (step % 60 === 0) {
-            labels.push((step / 60).toFixed(1));
+        // Update graph data
+        const currentGameMin = step / 60;
+        if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
+            labels.push(currentGameMin.toFixed(1));
             iodineData.push(iodine * 100);
             xenonData.push(xenon * 100);
             const sf = sfAt(xenon);
@@ -587,10 +588,8 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
         rateEl.style.color = 'var(--muted)';
     }
 
-    // Update Charts (throttled)
-    if (step % 60 < stepsToSimulate) {
-        chartI.update(); chartX.update(); chartP.update();
-    }
+    // Update Charts
+    chartI.update(); chartX.update(); chartP.update();
 
   }, tickRateMs);
 }
@@ -693,9 +692,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   }
   html += `</tbody></table></div>`;
 
-  // ... [Summary, Period Drift, Duration, Improvements, Reset button are the same as before]
-  // I will include the full HTML string below so you can just copy-paste.
-  
   const first = history[0];
   const last = history[history.length - 1];
   const finalSf = sfAt(history.length - 1);
