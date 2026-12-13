@@ -24,10 +24,14 @@ function validateRange(value, min, max, name) {
 function onReactorTypeChange() {
   const type = document.getElementById('reactorType').value;
   const natEl = document.getElementById('natCircOut');
+  const recircWarn = document.getElementById('rmkRecircWarning');
+  
   if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
   else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
   else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
   else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
+
+  recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
 }
 
 function calcVoidCoeff(aprmPct, recircPct, type) {
@@ -38,7 +42,7 @@ function calcVoidCoeff(aprmPct, recircPct, type) {
   if (type === 'Stable') {
     base_void = 1.0 - 0.4 * aprm_frac; 
     let finalVoid = base_void + (1.0 - base_void) * (recirc_frac * 1.2);
-    return Math.min(1.0, finalVoid); // Cap at 1.0
+    return Math.min(1.0, finalVoid); 
   } 
   else if (type === 'Classic') {
     base_void = 1.0 - 0.3 * aprm_frac;
@@ -49,10 +53,19 @@ function calcVoidCoeff(aprmPct, recircPct, type) {
     return base_void + (1.0 - base_void) * (recirc_frac * 0.8);
   } 
   else if (type === 'RBMK') {
+    // Positive void coefficient, baseline grows with power
     base_void = 1.0 + 0.3 * aprm_frac; 
-    return base_void + (0.2 * recirc_frac); 
+    // Recirc adds a tiny bit to void due to flow effects, but we will subtract the main recirc penalty in SF
+    return base_void; 
   }
   return 1.0;
+}
+
+function getRBMKPenalties(rods, recirc) {
+  let penalty = 0;
+  // Recirculation Inverse Effect
+  penalty -= (recirc / 100.0) * 1.5; 
+  return penalty;
 }
 
 // ══════════════════════════════════════════════
@@ -223,12 +236,26 @@ function calcWaterDensity(t) {
   return -0.000004467711 * t**3 - 0.000560288485 * t**2 - 0.429148844451 * t + 1010.035413387815;
 }
 
-function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff) {
-  const rodTerm = 0.2 + rods * 0.8 / 100.0;
+function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) {
+  let rodTerm = 0.2 + rods * 0.8 / 100.0;
+  
+  // RBMK Rod Inverse Effect
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
+    rodTerm *= 0.4; // Heavy penalty
+  }
+
   const densityTerm = density / 1000.0;
   const fuelTerm = fuel / 100.0;
   const xenonTerm = 1.0 - xenon01;
-  return 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+  
+  let sf = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+
+  // RBMK Inverse Recirculation Penalty
+  if (type === 'RBMK') {
+    sf -= (recirc / 100.0) * 1.5;
+  }
+
+  return Math.max(0.0001, sf);
 }
 
 function reactorPeriod(sf) {
@@ -284,12 +311,16 @@ function calculateSnapshot() {
   const voidCoeff = calcVoidCoeff(aprm, recirc, type);
   const xenon01 = xenonPct / 100.0;
 
-  const rodTerm = 0.2 + rods * 0.8 / 100.0;
+  let rodTerm = 0.2 + rods * 0.8 / 100.0;
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
+    rodTerm *= 0.4;
+  }
+
   const densityTerm = density / 1000.0;
   const fuelTerm = fuel / 100.0;
   const xenonTerm = 1.0 - xenon01;
 
-  const sf = calcSomeFactors(rods, density, fuel, xenon01, voidCoeff);
+  const sf = calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc);
   const period = reactorPeriod(sf);
   const cat = criticalityCategory(sf);
   
@@ -302,37 +333,51 @@ function calculateSnapshot() {
                density, baseVoid, voidCoeff, sf, period, cat, rate,
                rodTerm, densityTerm, fuelTerm, xenonTerm };
 
-  // Reactor Type Warning
+  // Show/Hide Warnings and Checklists
   const warnEl = document.getElementById('typeWarning');
+  const rmkRodWarn = document.getElementById('rmkRodWarning');
+  const rmkChecklist = document.getElementById('rmkChecklist');
+  
   warnEl.style.display = 'block';
   if (type === 'Stable') {
     warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
     warnEl.style.background = 'rgba(62,207,142,0.15)';
     warnEl.style.color = 'var(--green)';
     warnEl.style.border = '1px solid var(--green)';
+    rmkRodWarn.style.display = 'none';
+    rmkChecklist.style.display = 'none';
   } else if (type === 'Classic') {
     warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
     warnEl.style.background = 'rgba(77,166,255,0.15)';
     warnEl.style.color = 'var(--accent)';
     warnEl.style.border = '1px solid var(--accent)';
+    rmkRodWarn.style.display = 'none';
+    rmkChecklist.style.display = 'none';
   } else if (type === 'Self-Circulating') {
     warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
     warnEl.style.background = 'rgba(240,180,41,0.15)';
     warnEl.style.color = 'var(--yellow)';
     warnEl.style.border = '1px solid var(--yellow)';
+    rmkRodWarn.style.display = 'none';
+    rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
     warnEl.textContent = "🚨 DANGER: Positive void coefficient. Increasing power or recirculation can cause runaway power excursions. Use single-rod control methodology.";
     warnEl.style.background = 'rgba(231,76,60,0.15)';
     warnEl.style.color = 'var(--red)';
     warnEl.style.border = '1px solid var(--red)';
+    
+    // Toggle RBMK specific UI
+    rmkChecklist.style.display = 'block';
+    rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
 
   document.getElementById('factorTable').innerHTML = `
-    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 = ${rodTerm.toFixed(4)}</td></tr>
+    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 ${type === 'RBMK' && rods >= 60 && rods <= 80 ? '× 0.4 (Penalty)' : ''} = ${rodTerm.toFixed(4)}</td></tr>
     <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(1)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
+    ${type === 'RBMK' ? `<tr><td>RBMK Recirc Penalty</td><td style="color:var(--red)">-${((recirc/100)*1.5).toFixed(4)}</td></tr>` : ''}
   `;
 
   document.getElementById('sfValue').textContent = (sf * 100).toFixed(1) + '%';
@@ -385,15 +430,11 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
 
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
-    if (recirc < 100) {
-      let sens = 0;
-      if (type === 'RBMK') {
-        sens = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * 0.002; // pos void
-      } else {
-        sens = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / Math.max(0.01, recirc/100);
-      }
-      const gain = sens * (100 - recirc) / 100;
-      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: <b>${(gain*100).toFixed(2)}%</b> reactivity</li>`;
+    if (recirc > 0 && type === 'RBMK') {
+      html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
+    } else if (recirc < 100 && type !== 'RBMK') {
+      const sens = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / Math.max(0.01, recirc/100);
+      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sens*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
     }
     html += `</ul></div>`;
     return html;
@@ -405,38 +446,26 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
 
   html += `<ul>`;
 
-  if (recirc < 100) {
-    let sensPerPct = 0;
-    if (type === 'RBMK') {
-        sensPerPct = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * 0.002;
-        html += `<li><b>1. Recirculation (RBMK):</b> ${recirc.toFixed(0)}% → 100% gives <b>${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity (<span style="color:var(--red)">DANGER: Adds positive reactivity</span>)</li>`;
-    } else {
-        const baseVoid = 1.0 - (type === 'Stable' ? 0.4 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
-        sensPerPct = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - baseVoid) / 100;
-        if (type === 'Stable') sensPerPct *= 1.2;
-        if (type === 'Self-Circulating') sensPerPct *= 0.8;
-        
-        html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity (Reduces void penalty)</li>`;
-    }
+  if (recirc > 0 && type === 'RBMK') {
+    html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
+  } else if (recirc < 100 && type !== 'RBMK') {
+    const sensPerPct = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
+    html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
   }
 
-  const rodSensPerPct = 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-  if (sf < 1.0 && rods < 100) {
-    const gain = rodSensPerPct * (100 - rods);
-    html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b> (≈ ${(rodSensPerPct*100).toFixed(3)}% per 1% rod pull)</li>`;
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
+      html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
+  } else {
+      const rodSensPerPct = 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+      if (sf < 1.0 && rods < 100) {
+        const gain = rodSensPerPct * (100 - rods);
+        html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b></li>`;
+      }
   }
 
   if (xenon01 > 0 && sf < 1.0) {
     const gainFull = 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
-    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b>`;
-    const drops = [10, 25, 50].filter(d => d < xenon01 * 100);
-    if (drops.length) {
-      html += ` (partial: ` + drops.map(d => {
-        const g = 2 * rodTerm * densityTerm * fuelTerm * (d/100) * voidCoeff;
-        return `−${d}% → ${(g*100).toFixed(2)}%`;
-      }).join(', ') + `)`;
-    }
-    html += `</li>`;
+    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
   }
 
   html += `</ul></div>`;
@@ -561,9 +590,17 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
   let step = 0;
   let currentPower = powers[0];
   
-  const sfAt = (xen) => {
-    const vc = calcVoidCoeff(currentPower * 100, SNAPSHOT.recirc, SNAPSHOT.type);
-    return 2 * SNAPSHOT.rodTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
+  const sfAt = (xen, curPwr) => {
+    const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
+    let rTerm = SNAPSHOT.rodTerm; 
+    if (SNAPSHOT.type === 'RBMK' && SNAPSHOT.rods >= 60 && SNAPSHOT.rods <= 80) {
+      rTerm *= 0.4;
+    }
+    let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
+    if (SNAPSHOT.type === 'RBMK') {
+      sf -= (SNAPSHOT.recirc / 100.0) * 1.5;
+    }
+    return Math.max(0.0001, sf);
   };
 
   const labels = [];
@@ -616,13 +653,13 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
             labels.push(currentGameMin.toFixed(1));
             iodineData.push(iodine * 100);
             xenonData.push(xenon * 100);
-            const sf = sfAt(xenon);
+            const sf = sfAt(xenon, currentPower);
             periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
         }
         step++;
     }
 
-    const sf = sfAt(xenon);
+    const sf = sfAt(xenon, currentPower);
     const period = reactorPeriod(sf);
     const rate = (currentPower * 100) / period;
     
@@ -694,7 +731,18 @@ function renderDynamicUI(totalMins, handsOff) {
 }
 
 function renderStaticResults(history, snap, minutes, handsOff) {
-  const sfAt = (i) => 2 * snap.rodTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * snap.voidCoeff;
+  const sfAt = (i) => {
+    const vc = calcVoidCoeff(history[i].power * 100, snap.recirc, snap.type);
+    let rTerm = snap.rodTerm;
+    if (snap.type === 'RBMK' && snap.rods >= 60 && snap.rods <= 80) {
+      rTerm *= 0.4;
+    }
+    let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
+    if (snap.type === 'RBMK') {
+      sf -= (snap.recirc / 100.0) * 1.5;
+    }
+    return Math.max(0.0001, sf);
+  };
   const periodAt = (i) => reactorPeriod(sfAt(i));
   
   const container = document.getElementById('transientResults');
