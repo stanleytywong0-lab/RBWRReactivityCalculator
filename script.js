@@ -53,19 +53,10 @@ function calcVoidCoeff(aprmPct, recircPct, type) {
     return base_void + (1.0 - base_void) * (recirc_frac * 0.8);
   } 
   else if (type === 'RBMK') {
-    // Positive void coefficient, baseline grows with power
     base_void = 1.0 + 0.3 * aprm_frac; 
-    // Recirc adds a tiny bit to void due to flow effects, but we will subtract the main recirc penalty in SF
     return base_void; 
   }
   return 1.0;
-}
-
-function getRBMKPenalties(rods, recirc) {
-  let penalty = 0;
-  // Recirculation Inverse Effect
-  penalty -= (recirc / 100.0) * 1.5; 
-  return penalty;
 }
 
 // ══════════════════════════════════════════════
@@ -241,7 +232,7 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) 
   
   // RBMK Rod Inverse Effect
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    rodTerm *= 0.4; // Heavy penalty
+    rodTerm *= 0.4;
   }
 
   const densityTerm = density / 1000.0;
@@ -361,7 +352,8 @@ function calculateSnapshot() {
     rmkRodWarn.style.display = 'none';
     rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
-    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Increasing power or recirculation can cause runaway power excursions. Use single-rod control methodology.";
+    // FIXED: Correct warning for RBMK inverse effects
+    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
     warnEl.style.background = 'rgba(231,76,60,0.15)';
     warnEl.style.color = 'var(--red)';
     warnEl.style.border = '1px solid var(--red)';
