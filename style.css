@@ -323,6 +323,10 @@ table.log tr:hover td { background: var(--panel-2); }
   font-size: 0.75rem;
   font-weight: bold;
   transition: background 0.2s;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 footer {
