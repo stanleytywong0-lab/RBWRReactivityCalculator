@@ -198,7 +198,7 @@ function resetAll() {
 }
 
 function saveResult() {
-  if (!SNAPSHOT || Object.keys(SNAPSHOT).length === 0) return;
+  if (!SNAPSHOT || !SNAPSHOT.agg_sf) return;
   const saveData = {
     timestamp: new Date().toLocaleString(),
     inputs: {
@@ -256,15 +256,11 @@ function calcWaterDensity(t) {
   return -0.000004467711 * t**3 - 0.000560288485 * t**2 - 0.429148844451 * t + 1010.035413387815;
 }
 
-// ══════════════════════════════════════════════
-// 2-D Grid Simulator
-// ══════════════════════════════════════════════
 function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt = 1.0) {
   const next_neutrons = new Float64Array(NUM_CELLS);
   const void_acc = new Float64Array(NUM_CELLS);
   const sf_arr = new Float64Array(NUM_CELLS);
   
-  // 1. Accumulate Void (bottom-up)
   let col_power = new Float64Array(COLS);
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS; r++) {
@@ -276,7 +272,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     let accum = 0;
     for (let r = ROWS-1; r >= 0; r--) {
       accum += neutrons[r * COLS + c] / MAX_PER_CELL;
-      const void_frac = Math.min(1.0, accum / ROWS); // normalized 0 to 1
+      const void_frac = Math.min(1.0, accum / ROWS);
       let vc = 1.0;
       if (type === 'RBMK') {
         vc = 1.0 + 0.3 * void_frac;
@@ -287,7 +283,6 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     }
   }
 
-  // 2. Neutron Transfer
   for (let i = 0; i < NUM_CELLS; i++) {
     const n = neutrons[i];
     const transfer = n * 0.5;
@@ -305,8 +300,6 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     next_neutrons[i] += reflected;
   }
 
-  // 3. Reactivity & Power Update
-  let total_neutrons = 0;
   for (let i = 0; i < NUM_CELLS; i++) {
     const r = Math.floor(i / COLS);
     const rod_cell = rods * SLICE_FACTORS[r];
@@ -320,7 +313,6 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     const sf = 2.0 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
     sf_arr[i] = sf;
     
-    // RBMK Recirc Penalty applied locally
     let local_sf = sf;
     if (type === 'RBMK') {
       local_sf -= (recirc / 100.0) * 1.5;
@@ -328,10 +320,8 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     local_sf = Math.max(0.0001, local_sf);
 
     next_neutrons[i] = Math.max(0, local_sf * (next_neutrons[i] + IDLE_PER_CELL));
-    total_neutrons += next_neutrons[i];
   }
 
-  // 4. Xenon / Iodine Update
   for (let i = 0; i < NUM_CELLS; i++) {
     const p_frac = next_neutrons[i] / MAX_PER_CELL;
     
@@ -391,30 +381,24 @@ function calculateSnapshot() {
 
   const density = calcWaterDensity(temp);
   const xenon01 = xenonPct / 100.0 * 4.5;
-  const iodine01 = 0; // Snapshot assumes equilibrium iodine for the burnup, or just ignores it
+  const iodine01 = 0; 
 
-  // Initialize grid with flat power
   let neutrons = new Float64Array(NUM_CELLS).fill((aprm / 100) * MAX_PER_CELL);
   let iodine = new Float64Array(NUM_CELLS).fill(iodine01);
   let xenon = new Float64Array(NUM_CELLS).fill(xenon01);
 
-  // Run 1 step to calculate the 2D multiplication
   const res = stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, 1.0);
   
   const total_neutrons = res.next_neutrons.reduce((a, b) => a + b, 0);
-  const new_aprm = (total_neutrons / (MAX_PER_CELL * NUM_CELLS)) * 100;
-  
-  // Aggregate SomeFactors is the sum of cell SFs / NUM_CELLS
   const agg_sf = res.sf_arr.reduce((a, b) => a + b, 0) / NUM_CELLS;
   
-  // To make the UI show the true "emergent" reactivity, we find the effective multiplication factor.
-  // For a steady state, SF_effective = 1.0. 
-  // The ratio of new_aprm to old_aprm gives the net multiplication over the timestep.
   const old_total = neutrons.reduce((a, b) => a + b, 0);
-  const net_mult = total_neutrons / old_total;
+  let period = Infinity;
+  if (old_total > 0 && total_neutrons > 0) {
+      const net_mult = total_neutrons / old_total;
+      period = 1.0 / Math.log(net_mult);
+  }
   
-  // We can estimate the true reactivity from the net multiplication
-  const period = 1.0 / Math.log(net_mult);
   const cat = criticalityCategory(agg_sf);
   
   let rate = 0;
@@ -425,7 +409,6 @@ function calculateSnapshot() {
   SNAPSHOT = { type, aprm, recirc, temp, rods, fuel, xenonPct, xenon01,
                density, agg_sf, period, cat, rate, neutrons: res.next_neutrons };
 
-  // Show/Hide Warnings and Checklists
   const warnEl = document.getElementById('typeWarning');
   const rmkRodWarn = document.getElementById('rmkRodWarning');
   const rmkChecklist = document.getElementById('rmkChecklist');
@@ -495,18 +478,16 @@ function calculateSnapshot() {
     rEl.textContent = '';
   }
 
-  // Render 4x6 Grid
   const gridEl = document.getElementById('gridDisplay');
   gridEl.innerHTML = '';
   for (let i = 0; i < NUM_CELLS; i++) {
     const p_frac = res.next_neutrons[i] / MAX_PER_CELL;
     const p_pct = Math.min(100, p_frac * 100);
     
-    // Heatmap: Blue (0%) -> Yellow (50%) -> Red (100%)
     let color = 'var(--panel)';
     if (p_pct > 0) {
-      if (p_pct < 50) color = `rgba(77,166,255,${0.2 + (p_pct/50)*0.8})`; // Blue
-      else color = `rgba(231,76,60,${0.2 + ((p_pct-50)/50)*0.8})`; // Red
+      if (p_pct < 50) color = `rgba(77,166,255,${0.2 + (p_pct/50)*0.8})`;
+      else color = `rgba(231,76,60,${0.2 + ((p_pct-50)/50)*0.8})`;
     }
     
     gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
@@ -602,7 +583,7 @@ let activeCharts = [];
 let liveInterval = null;
 
 function runTransient() {
-  if (!SNAPSHOT.sf) { showError('Please run the snapshot calculation first.'); return; }
+  if (!SNAPSHOT.agg_sf) { showError('Please run the snapshot calculation first.'); return; }
 
   const iodinePct = getVal('iodine');
   const inputMins = getVal('minutes');
@@ -660,7 +641,6 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc, rods, density, fu
   const history = [];
   
   for (let step = 0; step < powers.length; step++) {
-    // Hands-off holds power at schedule, so we scale the neutrons to match the requested power
     const target_aprm = powers[step];
     const current_total = neutrons.reduce((a, b) => a + b, 0);
     const current_aprm = current_total / (MAX_PER_CELL * NUM_CELLS);
@@ -682,7 +662,7 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc, rods, density, fu
 
 function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, handsOff, type, recirc, rods, density, fuel) {
   let step = 0;
-  let neutrons = new Float64Array(NUM_CELLS).fill((powers[0] / 100) * MAX_PER_CELL);
+  let neutrons = new Float64Array(NUM_CELLS).fill((powers[0]) * MAX_PER_CELL);
   let iodine = new Float64Array(NUM_CELLS).fill(iodine0);
   let xenon = new Float64Array(NUM_CELLS).fill(xenon0);
   
@@ -723,7 +703,6 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
     for (let i = 0; i < stepsToSimulate; i++) {
         if (step >= powers.length) break;
         
-        // For Hands-off, scale to the requested power
         if (handsOff) {
             const target_aprm = powers[step];
             const current_total = neutrons.reduce((a, b) => a + b, 0);
@@ -745,7 +724,6 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
             iodineData.push(avg_iodine / 4.5 * 100);
             xenonData.push(avg_xenon / 4.5 * 100);
             
-            const total_n = neutrons.reduce((a, b) => a + b, 0);
             const agg_sf = res.sf_arr.reduce((a, b) => a + b, 0) / NUM_CELLS;
             const per = reactorPeriod(agg_sf);
             periodData.push(isFinite(per) ? Math.max(-200, Math.min(200, per)) : 200);
@@ -753,6 +731,8 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
         step++;
     }
 
+    if (!res) res = stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, 1.0);
+    
     const total_n = neutrons.reduce((a, b) => a + b, 0);
     const agg_sf = res.sf_arr.reduce((a, b) => a + b, 0) / NUM_CELLS;
     const per = reactorPeriod(agg_sf);
