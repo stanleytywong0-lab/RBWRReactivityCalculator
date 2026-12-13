@@ -1,11 +1,34 @@
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;   
 const GAME_SCALING = 0.00025;
-const ROWS = 4;
-const COLS = 6;
-const NUM_CELLS = ROWS * COLS;
+
+// Cross Geometry
+const MASK = [
+  [0,0,1,1,0,0],
+  [0,1,1,1,1,0],
+  [1,1,1,1,1,1],
+  [1,1,1,1,1,1],
+  [0,1,1,1,1,0],
+  [0,0,1,1,0,0]
+];
+const ROWS = 6, COLS = 6;
+const ACTIVE_IDX = {};
+const ACTIVE_COORDS = [];
+let cellCount = 0;
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    if (MASK[r][c]) {
+      ACTIVE_IDX[`${r},${c}`] = cellCount;
+      ACTIVE_COORDS.push({r, c, idx: cellCount});
+      cellCount++;
+    }
+  }
+}
+
+const NUM_CELLS = 24;
 const MAX_PER_CELL = 1000000000000 / NUM_CELLS;
 const IDLE_PER_CELL = 1000 / NUM_CELLS;
-const SLICE_FACTORS = [0.0, 0.4, 1.0, 1.0];
+const colHeights = [2, 4, 6, 6, 4, 2];
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -27,24 +50,46 @@ function validateRange(value, min, max, name) {
 // ══════════════════════════════════════════════
 // Neighbor Precomputation
 // ══════════════════════════════════════════════
-const NEIGHBORS = [];
+const NEIGHBORS = Array(NUM_CELLS).fill(null).map(() => ({ list: [], missing_weight: 0 }));
+
 for (let r = 0; r < ROWS; r++) {
   for (let c = 0; c < COLS; c++) {
+    if (!MASK[r][c]) continue;
     const list = [];
-    if (r > 0) list.push({ r: r-1, c: c, w: 1/6 });
-    if (r < ROWS-1) list.push({ r: r+1, c: c, w: 1/6 });
-    if (c > 0) list.push({ r: r, c: c-1, w: 1/6 });
-    if (c < COLS-1) list.push({ r: r, c: c+1, w: 1/6 });
-    if (r > 0 && c > 0) list.push({ r: r-1, c: c-1, w: 1/12 });
-    if (r > 0 && c < COLS-1) list.push({ r: r-1, c: c+1, w: 1/12 });
-    if (r < ROWS-1 && c > 0) list.push({ r: r+1, c: c-1, w: 1/12 });
-    if (r < ROWS-1 && c < COLS-1) list.push({ r: r+1, c: c+1, w: 1/12 });
-    
+    const addIfActive = (nr, nc, w) => {
+      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && MASK[nr][nc]) {
+        list.push({ r: nr, c: nc, w: w, idx: ACTIVE_IDX[`${nr},${nc}`] });
+      }
+    };
+    addIfActive(r-1, c, 1/6);
+    addIfActive(r+1, c, 1/6);
+    addIfActive(r, c-1, 1/6);
+    addIfActive(r, c+1, 1/6);
+    addIfActive(r-1, c-1, 1/12);
+    addIfActive(r-1, c+1, 1/12);
+    addIfActive(r+1, c-1, 1/12);
+    addIfActive(r+1, c+1, 1/12);
+
     let total_weight = 0;
     list.forEach(n => total_weight += n.w);
     const missing_weight = 1.0 - total_weight;
-    NEIGHBORS.push({ list, missing_weight });
+    const idx = ACTIVE_IDX[`${r},${c}`];
+    NEIGHBORS[idx] = { list, missing_weight };
   }
+}
+
+// ══════════════════════════════════════════════
+// RBMK Rod Groups Mapping
+// ══════════════════════════════════════════════
+const RBMK_GROUPS = [];
+for (let i = 0; i < NUM_CELLS; i++) {
+  const {r, c} = ACTIVE_COORDS[i];
+  let group = 'None';
+  if ((r===2||r===3) && (c===2||c===3)) group = 'Center';
+  else if ((r===1||r===4) && (c===1||c===4)) group = 'Corner';
+  else if (((r===1||r===4) && (c===2||c===3)) || ((r===2||r===3) && (c===1||c===4))) group = 'MiddleRing';
+  else if ((r===0 && (c===2||c===3)) || (r===5 && (c===2||c===3)) || ((r===2||r===3) && (c===0||c===5))) group = 'OuterEdge';
+  RBMK_GROUPS.push(group);
 }
 
 // ══════════════════════════════════════════════
@@ -107,7 +152,6 @@ function updateRealTimePreview() {
 
 function updatePreviews() {
   const aprm = getVal('aprm');
-  const recirc = getVal('recirc');
   const temp = getVal('temp');
   const type = document.getElementById('reactorType').value;
 
@@ -156,12 +200,12 @@ function resetAll() {
 
   document.getElementById('reactorType').value = 'Classic';
   onReactorTypeChange();
-  document.getElementById('aprm').value = '80';
-  document.getElementById('recirc').value = '50';
-  document.getElementById('temp').value = '280';
-  document.getElementById('rods').value = '60';
-  document.getElementById('fuel').value = '54.21';
-  document.getElementById('xenon').value = '44.4';
+  document.getElementById('aprm').value = '81';
+  document.getElementById('recirc').value = '72.9';
+  document.getElementById('temp').value = '286';
+  document.getElementById('rods').value = '81.45';
+  document.getElementById('fuel').value = '81.2';
+  document.getElementById('xenon').value = '27';
   
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -230,37 +274,34 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
   const next_neutrons = new Float64Array(NUM_CELLS);
   const void_acc = new Float64Array(NUM_CELLS);
   const sf_arr = new Float64Array(NUM_CELLS);
-  
-  let col_power = new Float64Array(COLS);
-  for (let c = 0; c < COLS; c++) {
-    for (let r = 0; r < ROWS; r++) {
-      col_power[c] += neutrons[r * COLS + c] / MAX_PER_CELL;
-    }
-  }
 
-  let slope = 0.3;
-  let eff = 1.0;
-  if (type === 'Stable') { slope = 0.4; eff = 1.2; }
-  else if (type === 'Self-Circulating') { slope = 0.2; eff = 0.8; }
-  const recirc_frac = recirc / 100.0;
-  
+  // 1. Rising Void per Column
   for (let c = 0; c < COLS; c++) {
     let accum = 0;
-    for (let r = ROWS-1; r >= 0; r--) {
-      accum += neutrons[r * COLS + c] / MAX_PER_CELL;
-      const void_frac = Math.min(1.0, accum / ROWS);
-      let vc = 1.0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (!MASK[r][c]) continue;
+      const idx = ACTIVE_IDX[`${r},${c}`];
+      accum += neutrons[idx] / MAX_PER_CELL;
+      const void_frac = Math.min(1.0, accum / colHeights[c]);
+      
+      let vc;
       if (type === 'RBMK') {
         vc = 1.0 + 0.3 * void_frac;
       } else {
-        const base_void = 1.0 - slope * void_frac;
-        vc = base_void + (1.0 - base_void) * (recirc_frac * eff);
+        const recirc_frac = recirc / 100.0;
+        let base, eff;
+        if (type === 'Stable') { base = 1 - 0.4 * void_frac; eff = 1.2; }
+        else if (type === 'Self-Circulating') { base = 1 - 0.2 * void_frac; eff = 0.8; }
+        else { base = 1 - 0.3 * void_frac; eff = 1.0; } // Classic
+        
+        vc = base + (1 - base) * (recirc_frac * eff);
         vc = Math.min(1.0, vc);
       }
-      void_acc[r * COLS + c] = vc;
+      void_acc[idx] = vc;
     }
   }
 
+  // 2. Neutron Transfer
   for (let i = 0; i < NUM_CELLS; i++) {
     const n = neutrons[i];
     const transfer = n * 0.5;
@@ -268,8 +309,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     
     let out_weight = 0;
     NEIGHBORS[i].list.forEach(nb => {
-      const target_idx = nb.r * COLS + nb.c;
-      next_neutrons[target_idx] += transfer * nb.w;
+      next_neutrons[nb.idx] += transfer * nb.w;
       out_weight += nb.w;
     });
     
@@ -278,29 +318,36 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     next_neutrons[i] += reflected;
   }
 
+  // 3. Reactivity & Power Update
+  const rod_term_base = 0.2 + (rods * 0.8 / 100.0);
+  
   for (let i = 0; i < NUM_CELLS; i++) {
-    const r = Math.floor(i / COLS);
-    const rod_cell = rods * SLICE_FACTORS[r];
+    let rod_term = rod_term_base;
     
-    let rod_term = 0.2 + (rod_cell * 0.8 / 100);
+    // RBMK Rod Inverse Effect per Group
     if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-      rod_term *= 0.4;
+      const grp = RBMK_GROUPS[i];
+      if (grp === 'OuterEdge') rod_term *= 0.2;
+      else if (grp === 'MiddleRing') rod_term *= 0.8;
+      else if (grp === 'Corner') rod_term *= 1.2;
+      else if (grp === 'Center') rod_term *= 0.5;
     }
 
     const xenon_term = 1.0 - (xenon[i] / 4.5);
-    // Tuned constant (9.75) replaces the flat 1.406 multiplier
-    const sf = 9.75 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
-    sf_arr[i] = sf;
     
-    let local_sf = sf;
+    // Tuned per-cell constant (3.05) sets absolute yield to match stable state
+    let local_sf = 3.05 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
+    
     if (type === 'RBMK') {
       local_sf -= (recirc / 100.0) * 1.5;
     }
     local_sf = Math.max(0.0001, local_sf);
+    sf_arr[i] = local_sf;
 
     next_neutrons[i] = Math.max(0, local_sf * (next_neutrons[i] + IDLE_PER_CELL));
   }
 
+  // 4. Xenon / Iodine Update
   for (let i = 0; i < NUM_CELLS; i++) {
     const p_frac = next_neutrons[i] / MAX_PER_CELL;
     
@@ -459,17 +506,24 @@ function calculateSnapshot() {
 
   const gridEl = document.getElementById('gridDisplay');
   gridEl.innerHTML = '';
-  for (let i = 0; i < NUM_CELLS; i++) {
-    const p_frac = res.next_neutrons[i] / MAX_PER_CELL;
-    const p_pct = Math.min(100, p_frac * 100);
-    
-    let color = 'var(--panel)';
-    if (p_pct > 0) {
-      if (p_pct < 50) color = `rgba(77,166,255,${0.2 + (p_pct/50)*0.8})`;
-      else color = `rgba(231,76,60,${0.2 + ((p_pct-50)/50)*0.8})`;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!MASK[r][c]) {
+        gridEl.innerHTML += `<div class="grid-cell" style="visibility: hidden;"></div>`;
+      } else {
+        const idx = ACTIVE_IDX[`${r},${c}`];
+        const p_frac = res.next_neutrons[idx] / MAX_PER_CELL;
+        const p_pct = Math.min(100, p_frac * 100);
+        
+        let color = 'var(--panel)';
+        if (p_pct > 0) {
+          if (p_pct < 50) color = `rgba(77,166,255,${0.2 + (p_pct/50)*0.8})`;
+          else color = `rgba(231,76,60,${0.2 + ((p_pct-50)/50)*0.8})`;
+        }
+        
+        gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
+      }
     }
-    
-    gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
   }
 
   document.getElementById('snapshotImprovements').innerHTML =
