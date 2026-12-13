@@ -63,31 +63,6 @@ function onReactorTypeChange() {
   recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
 }
 
-function calcVoidCoeff(aprmPct, recircPct, type) {
-  const aprm_frac = aprmPct / 100.0;
-  const recirc_frac = recircPct / 100.0;
-  let base_void = 1.0;
-
-  if (type === 'Stable') {
-    base_void = 1.0 - 0.4 * aprm_frac; 
-    let finalVoid = base_void + (1.0 - base_void) * (recirc_frac * 1.2);
-    return Math.min(1.0, finalVoid); 
-  } 
-  else if (type === 'Classic') {
-    base_void = 1.0 - 0.3 * aprm_frac;
-    return base_void + (1.0 - base_void) * recirc_frac;
-  } 
-  else if (type === 'Self-Circulating') {
-    base_void = 1.0 - 0.2 * aprm_frac; 
-    return base_void + (1.0 - base_void) * (recirc_frac * 0.8);
-  } 
-  else if (type === 'RBMK') {
-    base_void = 1.0 + 0.3 * aprm_frac; 
-    return base_void; 
-  }
-  return 1.0;
-}
-
 // ══════════════════════════════════════════════
 // UI Helpers
 // ══════════════════════════════════════════════
@@ -139,10 +114,6 @@ function updatePreviews() {
   if (!isNaN(aprm)) {
     const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - (type === 'Stable' ? 0.4 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
     document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
-    if (!isNaN(recirc)) {
-      const vc = calcVoidCoeff(aprm, recirc, type);
-      document.getElementById('voidOut').textContent = `Void Coeff: ${vc.toFixed(4)}`;
-    }
   } else {
     document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
   }
@@ -167,7 +138,6 @@ function clearInputs() {
     document.getElementById(id).value = '';
   });
   document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
-  document.getElementById('voidOut').textContent = 'Void Coeff: —';
   document.getElementById('densityOut').textContent = 'Water Density: —';
   hideError();
 }
@@ -267,6 +237,12 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
       col_power[c] += neutrons[r * COLS + c] / MAX_PER_CELL;
     }
   }
+
+  let slope = 0.3;
+  let eff = 1.0;
+  if (type === 'Stable') { slope = 0.4; eff = 1.2; }
+  else if (type === 'Self-Circulating') { slope = 0.2; eff = 0.8; }
+  const recirc_frac = recirc / 100.0;
   
   for (let c = 0; c < COLS; c++) {
     let accum = 0;
@@ -277,7 +253,9 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
       if (type === 'RBMK') {
         vc = 1.0 + 0.3 * void_frac;
       } else {
-        vc = 1.0 - 0.3 * void_frac;
+        const base_void = 1.0 - slope * void_frac;
+        vc = base_void + (1.0 - base_void) * (recirc_frac * eff);
+        vc = Math.min(1.0, vc);
       }
       void_acc[r * COLS + c] = vc;
     }
@@ -310,7 +288,8 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     }
 
     const xenon_term = 1.0 - (xenon[i] / 4.5);
-    const sf = 2.0 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
+    // Tuned constant (9.75) replaces the flat 1.406 multiplier
+    const sf = 9.75 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
     sf_arr[i] = sf;
     
     let local_sf = sf;
