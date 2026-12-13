@@ -1,5 +1,8 @@
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;   
 const GAME_SCALING = 0.00025;
+// LIVE GAME CALIBRATION MULTIPLIER
+// Accounts for the developer's tuned constants making the game playable.
+const CALIBRATION_MULTIPLIER = 1.406; 
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -240,6 +243,9 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) 
   const xenonTerm = 1.0 - xenon01;
   
   let sf = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+  
+  // Apply Live Game Calibration
+  sf *= CALIBRATION_MULTIPLIER;
 
   // RBMK Inverse Recirculation Penalty
   if (type === 'RBMK') {
@@ -352,13 +358,11 @@ function calculateSnapshot() {
     rmkRodWarn.style.display = 'none';
     rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
-    // FIXED: Correct warning for RBMK inverse effects
     warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
     warnEl.style.background = 'rgba(231,76,60,0.15)';
     warnEl.style.color = 'var(--red)';
     warnEl.style.border = '1px solid var(--red)';
     
-    // Toggle RBMK specific UI
     rmkChecklist.style.display = 'block';
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
@@ -369,6 +373,7 @@ function calculateSnapshot() {
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(1)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
+    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${CALIBRATION_MULTIPLIER}</td></tr>
     ${type === 'RBMK' ? `<tr><td>RBMK Recirc Penalty</td><td style="color:var(--red)">-${((recirc/100)*1.5).toFixed(4)}</td></tr>` : ''}
   `;
 
@@ -425,7 +430,7 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
     if (recirc > 0 && type === 'RBMK') {
       html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
     } else if (recirc < 100 && type !== 'RBMK') {
-      const sens = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / Math.max(0.01, recirc/100);
+      const sens = CALIBRATION_MULTIPLIER * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / Math.max(0.01, recirc/100);
       html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sens*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
     }
     html += `</ul></div>`;
@@ -441,14 +446,14 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   if (recirc > 0 && type === 'RBMK') {
     html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
   } else if (recirc < 100 && type !== 'RBMK') {
-    const sensPerPct = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
+    const sensPerPct = CALIBRATION_MULTIPLIER * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
     html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
   }
 
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
       html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
   } else {
-      const rodSensPerPct = 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+      const rodSensPerPct = CALIBRATION_MULTIPLIER * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
       if (sf < 1.0 && rods < 100) {
         const gain = rodSensPerPct * (100 - rods);
         html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b></li>`;
@@ -456,7 +461,7 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   }
 
   if (xenon01 > 0 && sf < 1.0) {
-    const gainFull = 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
+    const gainFull = CALIBRATION_MULTIPLIER * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
     html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
   }
 
@@ -589,6 +594,10 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rTerm *= 0.4;
     }
     let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
+    
+    // Apply Live Game Calibration
+    sf *= CALIBRATION_MULTIPLIER;
+
     if (SNAPSHOT.type === 'RBMK') {
       sf -= (SNAPSHOT.recirc / 100.0) * 1.5;
     }
@@ -730,6 +739,10 @@ function renderStaticResults(history, snap, minutes, handsOff) {
       rTerm *= 0.4;
     }
     let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
+    
+    // Apply Live Game Calibration
+    sf *= CALIBRATION_MULTIPLIER;
+
     if (snap.type === 'RBMK') {
       sf -= (snap.recirc / 100.0) * 1.5;
     }
