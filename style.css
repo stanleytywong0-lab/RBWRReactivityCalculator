@@ -285,7 +285,6 @@ table.log tr:hover td { background: var(--panel-2); }
   gap: 8px;
 }
 
-/* Stopwatch Live UI */
 .live-clock {
   font-family: 'Consolas', monospace;
   font-size: 2rem;
