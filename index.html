@@ -28,7 +28,6 @@
     <p>Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec</p>
   </header>
 
-  <!-- ═══════ INPUT PANEL ═══════ -->
   <div class="panel" id="inputPanel">
     <h2>Reactor Inputs</h2>
     
@@ -55,7 +54,6 @@
         <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
         <div class="derived" id="voidOut">Void Coeff: —</div>
         <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: Moderate</div>
-        <!-- RBMK Recirc Warning -->
         <div id="rmkRecircWarning" style="display: none; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red); padding: 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">
           ⚠️ RBMK INVERSE: Increasing recirculation drives power DOWN.
         </div>
@@ -90,16 +88,13 @@
     </div>
   </div>
 
-  <!-- ═══════ SNAPSHOT RESULTS ═══════ -->
   <div class="panel results" id="snapshotPanel">
     <h2>Snapshot Results</h2>
     
-    <!-- RBMK Rod Warning -->
     <div id="rmkRodWarning" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red);">
       🚨 DANGER: RBMK Rod Inverse Effect! Graphite displacers are killing the reaction. Power will drop.
     </div>
 
-    <!-- RBMK Checklist -->
     <div id="rmkChecklist" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid var(--accent); font-size: 0.85rem;">
       <h4 style="color: var(--accent); margin-bottom: 6px;">RBMK Specific Rules:</h4>
       <ul style="margin-left: 18px; color: var(--muted); line-height: 1.6;">
@@ -112,11 +107,20 @@
 
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
     
+    <!-- 2D Grid Visualization -->
+    <div style="margin-bottom: 16px;">
+      <h3 style="font-size: 0.9rem; color: var(--muted); margin-bottom: 8px;">2-D Core Power Distribution (4x6)</h3>
+      <div id="gridDisplay" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; background: var(--panel-2); padding: 12px; border-radius: 8px; border: 1px solid var(--border);"></div>
+      <div style="font-size: 0.75rem; color: var(--muted); margin-top: 6px;">Row 1 = Top (Low Void, Inserted Rods) · Row 4 = Bottom (High Void, Withdrawn Rods)</div>
+    </div>
+
     <table class="factor-table" id="factorTable"></table>
+    
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
-      <div class="label">SomeFactors (reactivity % of critical)</div>
+      <div class="label">Aggregate SomeFactors (Reactivity %)</div>
     </div>
+    
     <div class="status" id="statusBadge"></div>
     <div id="periodInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;"></div>
     <div id="rateInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;font-weight:bold;"></div>
@@ -134,17 +138,14 @@
     </div>
   </div>
 
-  <!-- ═══════ TRANSIENT PANEL ═══════ -->
   <div class="panel results" id="transientPanel">
     <h2>Transient Simulation</h2>
-
     <div class="grid">
       <div class="field">
         <label for="iodine">Starting Iodine (%) <span class="hint">[0–100]</span></label>
         <input type="number" id="iodine" value="0" min="0" max="100" step="0.1">
         <div class="derived">0% if fresh core</div>
       </div>
-      
       <div class="field">
         <label for="timeUnit">Time Unit</label>
         <select id="timeUnit" onchange="onTimeUnitChange()">
@@ -153,7 +154,6 @@
         </select>
         <div class="derived">Choose how to input duration</div>
       </div>
-
       <div class="field">
         <label for="minutes">Simulate Duration <span id="durLabel" class="hint">(game-min)</span></label>
         <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
@@ -162,9 +162,7 @@
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
-        Operator Behaviour
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Operator Behaviour</label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="behavior" value="handsoff" checked>
@@ -184,17 +182,13 @@
     </div>
 
     <div id="schedulePanel" style="display:none;margin-top:16px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">
-        Power Schedule (game-min @ APRM %)
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">Power Schedule (game-min @ APRM %)</label>
       <div id="scheduleRows"></div>
       <button class="secondary" onclick="addScheduleRow()" style="margin-top:8px;">+ Add Segment</button>
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
-        Simulation Mode
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Simulation Mode</label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="simMode" value="static" checked onchange="toggleSimMode()">
@@ -214,9 +208,7 @@
     </div>
 
     <div id="speedPanel" style="display:none; margin-top:16px; background: var(--panel-2); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
-      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">
-        Simulation Speed
-      </label>
+      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">Simulation Speed</label>
       <div style="display:flex; gap:16px;">
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1" checked> 1x (Real-time)</label>
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1.5"> 1.5x Faster</label>
@@ -230,7 +222,6 @@
     </div>
   </div>
 
-  <!-- ═══════ TRANSIENT RESULTS ═══════ -->
   <div class="results" id="transientResults"></div>
 
   <footer>
