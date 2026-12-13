@@ -46,12 +46,12 @@
     <div class="grid">
       <div class="field">
         <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="aprm" value="80" min="0" max="100" step="0.1">
+        <input type="number" id="aprm" value="81" min="0" max="100" step="0.1">
         <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
       </div>
       <div class="field">
         <label for="recirc">Recirculation Pump (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
+        <input type="number" id="recirc" value="72.9" min="0" max="100" step="0.1">
         <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: Moderate</div>
         <div id="rmkRecircWarning" style="display: none; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red); padding: 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">
           ⚠️ RBMK INVERSE: Increasing recirculation drives power DOWN.
@@ -59,22 +59,22 @@
       </div>
       <div class="field">
         <label for="temp">Core Temperature (°C) <span class="hint">[20–360]</span></label>
-        <input type="number" id="temp" value="280" min="20" max="360" step="1">
+        <input type="number" id="temp" value="286" min="20" max="360" step="1">
         <div class="derived" id="densityOut">Water Density: —</div>
       </div>
       <div class="field">
         <label for="rods">Control Rods Pulled (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="rods" value="60" min="0" max="100" step="0.1">
+        <input type="number" id="rods" value="81.45" min="0" max="100" step="0.01">
         <div class="derived">0% = fully in · 100% = fully out</div>
       </div>
       <div class="field">
         <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
+        <input type="number" id="fuel" value="81.2" min="0" max="100" step="0.01">
         <div class="derived">Percentage of original fuel</div>
       </div>
       <div class="field">
         <label for="xenon">Xenon Poisoning (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
+        <input type="number" id="xenon" value="27" min="0" max="100" step="0.1">
         <div class="derived">0% = fresh · 100% = max poison</div>
       </div>
     </div>
@@ -107,9 +107,9 @@
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
     
     <div style="margin-bottom: 16px;">
-      <h3 style="font-size: 0.9rem; color: var(--muted); margin-bottom: 8px;">2-D Core Power Distribution (4x6)</h3>
-      <div id="gridDisplay" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; background: var(--panel-2); padding: 12px; border-radius: 8px; border: 1px solid var(--border);"></div>
-      <div style="font-size: 0.75rem; color: var(--muted); margin-top: 6px;">Row 1 = Top (Low Void, Inserted Rods) · Row 4 = Bottom (High Void, Withdrawn Rods)</div>
+      <h3 style="font-size: 0.9rem; color: var(--muted); margin-bottom: 8px;">2-D Core Power Distribution (Cross)</h3>
+      <div id="gridDisplay" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-width: 400px; margin: 0 auto; background: var(--panel-2); padding: 12px; border-radius: 8px; border: 1px solid var(--border);"></div>
+      <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: center;">Top Row = Top of Core · Bottom Row = Bottom of Core</div>
     </div>
 
     <table class="factor-table" id="factorTable"></table>
