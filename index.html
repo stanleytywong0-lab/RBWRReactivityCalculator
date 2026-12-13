@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RBWR Reactivity Calculator</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 <div class="container">
   
-  <!-- Save System Banner -->
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
@@ -33,6 +31,19 @@
   <!-- ═══════ INPUT PANEL ═══════ -->
   <div class="panel" id="inputPanel">
     <h2>Reactor Inputs</h2>
+    
+    <div class="grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
+      <div class="field">
+        <label for="reactorType">Reactor Configuration</label>
+        <select id="reactorType" onchange="updatePreviews(); onReactorTypeChange();">
+          <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
+          <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
+          <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
+          <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
+        </select>
+      </div>
+    </div>
+
     <div class="grid">
       <div class="field">
         <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
@@ -43,6 +54,7 @@
         <label for="recirc">Recirculation Pump (%) <span class="hint">[0–100]</span></label>
         <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
         <div class="derived" id="voidOut">Void Coeff: —</div>
+        <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: —</div>
       </div>
       <div class="field">
         <label for="temp">Core Temperature (°C) <span class="hint">[20–360]</span></label>
@@ -77,6 +89,8 @@
   <!-- ═══════ SNAPSHOT RESULTS ═══════ -->
   <div class="panel results" id="snapshotPanel">
     <h2>Snapshot Results</h2>
+    <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
+    
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
@@ -156,7 +170,6 @@
       <button class="secondary" onclick="addScheduleRow()" style="margin-top:8px;">+ Add Segment</button>
     </div>
 
-    <!-- Simulation Mode (Static vs Dynamic) -->
     <div style="margin-top:18px;">
       <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
         Simulation Mode
@@ -179,7 +192,6 @@
       </div>
     </div>
 
-    <!-- Speed Selector (Hidden by default) -->
     <div id="speedPanel" style="display:none; margin-top:16px; background: var(--panel-2); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
       <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">
         Simulation Speed
