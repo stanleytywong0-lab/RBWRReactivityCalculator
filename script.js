@@ -517,7 +517,16 @@ function calculateSnapshot() {
     }
   }
   
-  // 2. Second pass: render with a Sequential Red gradient (Dark Red -> Bright Red)
+  // 2. Color stops for a smooth diverging map (blue -> neutral -> red)
+  const blue    = [37, 99, 235];   // low power  (edges)
+  const neutral = [128, 128, 128]; // mid power
+  const red     = [239, 68, 68];   // high power (center)
+  
+  const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+  const mix  = (c1, c2, t) =>
+    `rgb(${lerp(c1[0], c2[0], t)}, ${lerp(c1[1], c2[1], t)}, ${lerp(c1[2], c2[2], t)})`;
+  
+  // 3. Second pass: render with continuous interpolation (no hard threshold)
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -530,19 +539,15 @@ function calculateSnapshot() {
         let color = 'var(--panel)';
   
         if (max_pct > min_pct) {
-          // t = 0 at coldest (edge), t = 1 at hottest (center)
+          // t = 0 at coldest (edge) -> 1 at hottest (center)
           const t = (p_pct - min_pct) / (max_pct - min_pct);
   
-          // Sequential Red Gradient: 
-          // Cold/Low Power = Dark Maroon rgb(120, 0, 0)
-          // Hot/High Power = Bright Red rgb(255, 60, 60)
-          const r_val = Math.round(120 + (255 - 120) * t);
-          const g_val = Math.round(0 + (60 - 0) * t);
-          const b_val = Math.round(0 + (60 - 0) * t);
-          color = `rgb(${r_val}, ${g_val}, ${b_val})`;
+          // Smoothly blend blue->neutral for the low half, neutral->red for the high half
+          color = (t < 0.5)
+            ? mix(blue, neutral, t / 0.5)
+            : mix(neutral, red, (t - 0.5) / 0.5);
         } else {
-          // Fallback if every cell is identical
-          color = 'rgb(180, 30, 30)';
+          color = 'rgb(128, 128, 128)'; // fallback if all cells identical
         }
   
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
