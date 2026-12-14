@@ -29,8 +29,8 @@ const NUM_CELLS = 24;
 const MAX_PER_CELL = 1000000000000 / NUM_CELLS;
 const IDLE_PER_CELL = 1000 / NUM_CELLS;
 
-// Tuned per-cell neutron yield (replaces the old 2.0 example constant + 1.406 flat mult)
-const BASE_SF_MULT = 3.038;
+// Tuned per-cell neutron yield (replaces the PDF's 2.0 example constant)
+const BASE_SF_MULT = 3.518;
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -202,12 +202,12 @@ function resetAll() {
 
   document.getElementById('reactorType').value = 'Classic';
   onReactorTypeChange();
-  document.getElementById('aprm').value = '81';
-  document.getElementById('recirc').value = '72.9';
-  document.getElementById('temp').value = '286';
-  document.getElementById('rods').value = '81.45';
-  document.getElementById('fuel').value = '81.2';
-  document.getElementById('xenon').value = '27';
+  document.getElementById('aprm').value = '57.69';
+  document.getElementById('recirc').value = '37';
+  document.getElementById('temp').value = '287';
+  document.getElementById('rods').value = '72.03';
+  document.getElementById('fuel').value = '69.13';
+  document.getElementById('xenon').value = '14.6';
   
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -277,7 +277,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
   const void_acc = new Float64Array(NUM_CELLS);
   const sf_arr = new Float64Array(NUM_CELLS);
 
-  // 1. LOCAL Per-Cell Void (2D Surface — no rising-column accumulation)
+  // 1. LOCAL Per-Cell Void (2D Surface)
   const recirc_frac = recirc / 100.0;
   for (let i = 0; i < NUM_CELLS; i++) {
     const local_frac = neutrons[i] / MAX_PER_CELL;
@@ -292,7 +292,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     void_acc[i] = Math.min(1.0, vc);
   }
 
-  // 2. 2D Neutron Transfer — 50% cut, 1/6 orth, 1/12 diag, 60% reflection
+  // 2. 2D Neutron Transfer (50% cut, 1/6 orth, 1/12 diag, 60% reflection)
   for (let i = 0; i < NUM_CELLS; i++) {
     const n = neutrons[i];
     const transfer = n * 0.5;
@@ -309,13 +309,12 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     next_neutrons[i] += reflected;
   }
 
-  // 3. Reactivity & Power Update — UNIFORM rods (no SLICE_FACTORS on 2D rows)
+  // 3. Reactivity & Power Update (Uniform Rods)
   const rod_term_base = 0.2 + (rods * 0.8 / 100.0);
   
   for (let i = 0; i < NUM_CELLS; i++) {
-    let rod_term = rod_term_base; // Same for every cell in top-down 2D view
+    let rod_term = rod_term_base; 
     
-    // RBMK Rod Inverse Effect per group at 60-80% pull
     if (type === 'RBMK' && rods >= 60 && rods <= 80) {
       const grp = RBMK_GROUPS[i];
       if (grp === 'OuterEdge') rod_term *= 0.2;
@@ -326,7 +325,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
 
     const xenon_term = 1.0 - (xenon[i] / 4.5);
     
-    // Tuned per-cell yield constant (3.038) — emergent from cross geometry
+    // Tuned per-cell yield constant (3.518) — emergent from cross geometry
     let local_sf = BASE_SF_MULT * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
     
     if (type === 'RBMK') {
@@ -338,7 +337,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     next_neutrons[i] = Math.max(0, local_sf * (next_neutrons[i] + IDLE_PER_CELL));
   }
 
-  // 4. Xenon / Iodine Update (per cell)
+  // 4. Xenon / Iodine Update
   for (let i = 0; i < NUM_CELLS; i++) {
     const p_frac = next_neutrons[i] / MAX_PER_CELL;
     
@@ -682,7 +681,6 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc, rods, density, fu
     neutrons = res.next_neutrons;
     
     const total_n = neutrons.reduce((a, b) => a + b, 0);
-    // Use net multiplication as agg_sf (accounts for leakage)
     const net_mult = total_n / total_before;
     const agg_sf = net_mult;
     
@@ -765,20 +763,12 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
     }
 
     if (!res) {
-      const total_before = neutrons.reduce((a, b) => a + b, 0);
       res = stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, 1.0);
       neutrons = res.next_neutrons;
     }
     
     const total_n = neutrons.reduce((a, b) => a + b, 0);
     const current_aprm = (total_n / (MAX_PER_CELL * NUM_CELLS)) * 100;
-    const per = res.agg_sf ? reactorPeriod(res.agg_sf) : 0; // fallback, recompute below
-    // Recompute net_mult properly:
-    let net_mult = 1.0;
-    if (res && res.sf_arr) {
-      const total_before_snap = total_n / (res.agg_sf || 1); // just for fallback
-    }
-    // The actual agg_sf for this display comes from the last net_mult computed
     const last_net_mult = window._lastNetMult || 1.0;
     const period = reactorPeriod(last_net_mult);
     const rate = current_aprm / period;
