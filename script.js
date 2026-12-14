@@ -28,7 +28,6 @@ for (let r = 0; r < ROWS; r++) {
 const NUM_CELLS = 24;
 const MAX_PER_CELL = 1000000000000 / NUM_CELLS;
 const IDLE_PER_CELL = 1000 / NUM_CELLS;
-const colHeights = [2, 4, 6, 6, 4, 2];
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -275,33 +274,22 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
   const void_acc = new Float64Array(NUM_CELLS);
   const sf_arr = new Float64Array(NUM_CELLS);
 
-  // 1. Rising Void per Column
-  for (let c = 0; c < COLS; c++) {
-    let accum = 0;
-    for (let r = ROWS - 1; r >= 0; r--) {
-      if (!MASK[r][c]) continue;
-      const idx = ACTIVE_IDX[`${r},${c}`];
-      accum += neutrons[idx] / MAX_PER_CELL;
-      const void_frac = Math.min(1.0, accum / colHeights[c]);
-      
-      let vc;
-      if (type === 'RBMK') {
-        vc = 1.0 + 0.3 * void_frac;
-      } else {
-        const recirc_frac = recirc / 100.0;
-        let base, eff;
-        if (type === 'Stable') { base = 1 - 0.4 * void_frac; eff = 1.2; }
-        else if (type === 'Self-Circulating') { base = 1 - 0.2 * void_frac; eff = 0.8; }
-        else { base = 1 - 0.3 * void_frac; eff = 1.0; } // Classic
-        
-        vc = base + (1 - base) * (recirc_frac * eff);
-        vc = Math.min(1.0, vc);
-      }
-      void_acc[idx] = vc;
-    }
+  // 1. LOCAL Per-Cell Void (2D Surface)
+  const recirc_frac = recirc / 100.0;
+  for (let i = 0; i < NUM_CELLS; i++) {
+    const local_frac = neutrons[i] / MAX_PER_CELL;
+    let base = (type === 'RBMK') ? (1 + 0.3 * local_frac) : (1 - 0.3 * local_frac);
+    
+    let vc;
+    if (type === 'Stable') vc = base + (1 - base) * Math.min(1, recirc_frac * 1.2);
+    else if (type === 'Classic') vc = base + (1 - base) * recirc_frac;
+    else if (type === 'Self-Circulating') vc = base + (1 - base) * (recirc_frac * 0.8);
+    else vc = base; // RBMK
+    
+    void_acc[i] = Math.min(1.0, vc);
   }
 
-  // 2. Neutron Transfer
+  // 2. Neutron Transfer (2D Surface)
   for (let i = 0; i < NUM_CELLS; i++) {
     const n = neutrons[i];
     const transfer = n * 0.5;
@@ -322,7 +310,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
   const rod_term_base = 0.2 + (rods * 0.8 / 100.0);
   
   for (let i = 0; i < NUM_CELLS; i++) {
-    let rod_term = rod_term_base;
+    let rod_term = rod_term_base; // Uniform across all cells in a top-down 2D view
     
     // RBMK Rod Inverse Effect per Group
     if (type === 'RBMK' && rods >= 60 && rods <= 80) {
@@ -335,7 +323,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
 
     const xenon_term = 1.0 - (xenon[i] / 4.5);
     
-    // Tuned per-cell constant (3.05) sets absolute yield to match stable state
+    // Tuned per-cell constant
     let local_sf = 3.05 * rod_term * (density / 1000) * (fuel / 100) * xenon_term * void_acc[i];
     
     if (type === 'RBMK') {
