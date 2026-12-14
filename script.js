@@ -2,7 +2,12 @@ const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;
 const GAME_SCALING = 0.00025;
 // LIVE GAME CALIBRATION MULTIPLIER
 // Accounts for the developer's tuned constants making the game playable.
-const CALIBRATION_MULTIPLIER = 1.406; 
+const MODE_CONSTANTS = {
+  'Stable': 1.25,
+  'Classic': 1.406,
+  'Self-Circulating': 2.05,
+  'RBMK': 1.0
+};
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
