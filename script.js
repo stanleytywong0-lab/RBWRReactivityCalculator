@@ -517,7 +517,7 @@ function calculateSnapshot() {
     }
   }
   
-  // 2. Second pass: Render the grid with the fixed normalized colormap
+  // 2. Second pass: Render the grid with a sequential blue colormap (Dark Blue -> Light Blue)
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -530,24 +530,26 @@ function calculateSnapshot() {
         let color = 'var(--panel)';
   
         if (max_pct > min_pct) {
+          // Normalize power to 0.0 (coldest/edge) -> 1.0 (hottest/center)
           const t = (p_pct - min_pct) / (max_pct - min_pct);
   
-          if (t < 0.5) {
-            const k = (0.5 - t) * 2;
-            color = `rgba(77, 166, 255, ${0.25 + 0.75 * k})`;
-          } else {
-            const k = (t - 0.5) * 2;
-            color = `rgba(231, 76, 60, ${0.25 + 0.75 * k})`;
-          }
+          // Sequential Blue Gradient: Dark Blue (cold) to Light Blue (hot)
+          // Cold: rgb(20, 60, 150)
+          // Hot:  rgb(180, 220, 255)
+          const r_val = Math.round(20 + (180 - 20) * t);
+          const g_val = Math.round(60 + (220 - 60) * t);
+          const b_val = Math.round(150 + (255 - 150) * t);
+          color = `rgb(${r_val}, ${g_val}, ${b_val})`;
         } else {
-          color = 'rgba(255, 255, 255, 0.2)';
+          // Fallback if all cells are exactly equal
+          color = 'rgb(100, 140, 200)';
         }
   
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
       }
     }
   }
-
+  
   document.getElementById('snapshotImprovements').innerHTML =
     buildImprovementsHTML(agg_sf, recirc, type, rods);
 
