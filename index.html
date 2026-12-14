@@ -80,6 +80,11 @@
         <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
         <div class="derived">0% = fresh · 100% = max poison</div>
       </div>
+      <div class="field">
+        <label for="pressure">Steam Pressure (kPa) <span class="hint">[0–10000]</span></label>
+        <input type="number" id="pressure" value="7100" min="0" max="10000" step="10">
+        <div class="derived" id="pressureOut">RBMK Base: 7100 kPa</div>
+      </div>
     </div>
 
     <div class="error-msg" id="errorMsg"></div>
