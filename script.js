@@ -517,7 +517,7 @@ function calculateSnapshot() {
     }
   }
   
-  // 2. Second pass: render with a blue(cold) -> red(hot) sequential gradient
+  // 2. Second pass: render with a Sequential Red gradient (Dark Red -> Bright Red)
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -533,14 +533,16 @@ function calculateSnapshot() {
           // t = 0 at coldest (edge), t = 1 at hottest (center)
           const t = (p_pct - min_pct) / (max_pct - min_pct);
   
-          // Cold = blue rgb(37, 99, 235)  ->  Hot = red rgb(239, 68, 68)
-          const r_val = Math.round(37 + (239 - 37) * t);
-          const g_val = Math.round(99 + (68 - 99) * t);
-          const b_val = Math.round(235 + (68 - 235) * t);
+          // Sequential Red Gradient: 
+          // Cold/Low Power = Dark Maroon rgb(120, 0, 0)
+          // Hot/High Power = Bright Red rgb(255, 60, 60)
+          const r_val = Math.round(120 + (255 - 120) * t);
+          const g_val = Math.round(0 + (60 - 0) * t);
+          const b_val = Math.round(0 + (60 - 0) * t);
           color = `rgb(${r_val}, ${g_val}, ${b_val})`;
         } else {
           // Fallback if every cell is identical
-          color = 'rgb(120, 90, 150)';
+          color = 'rgb(180, 30, 30)';
         }
   
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
