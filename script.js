@@ -1,8 +1,9 @@
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;
 const GAME_SCALING = 0.00025;
-// LIVE GAME CALIBRATION MULTIPLIER
-// Accounts for the developer's tuned constants making the game playable.
-// Each reactor type has its own multiplier because the game tunes them differently.
+
+// LIVE GAME CALIBRATION MULTIPLIERS
+// The game uses different tuned constants for each reactor mode.
+// If you find the exact multiplier for Stable or RBMK later, just change the numbers here.
 const MODE_CONSTANTS = {
   'Stable': 1.25,
   'Classic': 1.406,
@@ -239,7 +240,7 @@ function calcWaterDensity(t) {
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) {
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
 
-  // RBMK Rod Inverse Effect
+  // RBMK Rod Inverse Effect (Graphite Displacers)
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
     rodTerm *= 0.4;
   }
@@ -250,7 +251,7 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) 
 
   let sf = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
 
-  // Apply Live Game Calibration (mode-specific)
+  // Apply Live Game Calibration (Mode-Specific)
   sf *= (MODE_CONSTANTS[type] || 1.406);
 
   // RBMK Inverse Recirculation Penalty
@@ -602,7 +603,7 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     }
     let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
 
-    // Apply Live Game Calibration (mode-specific)
+    // Apply Live Game Calibration (Mode-Specific)
     sf *= (MODE_CONSTANTS[SNAPSHOT.type] || 1.406);
 
     if (SNAPSHOT.type === 'RBMK') {
@@ -748,7 +749,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     }
     let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
 
-    // Apply Live Game Calibration (mode-specific)
+    // Apply Live Game Calibration (Mode-Specific)
     sf *= calib;
 
     if (snap.type === 'RBMK') {
