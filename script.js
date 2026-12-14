@@ -501,7 +501,7 @@ function calculateSnapshot() {
   const gridEl = document.getElementById('gridDisplay');
   gridEl.innerHTML = '';
   
-  // 1. First pass: Find the true min and max power across all active cells
+  // 1. First pass: find true min/max across active cells
   let min_pct = Infinity;
   let max_pct = -Infinity;
   
@@ -517,7 +517,7 @@ function calculateSnapshot() {
     }
   }
   
-  // 2. Second pass: Render the grid with a sequential blue colormap (Dark Blue -> Light Blue)
+  // 2. Second pass: render with a blue(cold) -> red(hot) sequential gradient
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -530,19 +530,17 @@ function calculateSnapshot() {
         let color = 'var(--panel)';
   
         if (max_pct > min_pct) {
-          // Normalize power to 0.0 (coldest/edge) -> 1.0 (hottest/center)
+          // t = 0 at coldest (edge), t = 1 at hottest (center)
           const t = (p_pct - min_pct) / (max_pct - min_pct);
   
-          // Sequential Blue Gradient: Dark Blue (cold) to Light Blue (hot)
-          // Cold: rgb(20, 60, 150)
-          // Hot:  rgb(180, 220, 255)
-          const r_val = Math.round(20 + (180 - 20) * t);
-          const g_val = Math.round(60 + (220 - 60) * t);
-          const b_val = Math.round(150 + (255 - 150) * t);
+          // Cold = blue rgb(37, 99, 235)  ->  Hot = red rgb(239, 68, 68)
+          const r_val = Math.round(37 + (239 - 37) * t);
+          const g_val = Math.round(99 + (68 - 99) * t);
+          const b_val = Math.round(235 + (68 - 235) * t);
           color = `rgb(${r_val}, ${g_val}, ${b_val})`;
         } else {
-          // Fallback if all cells are exactly equal
-          color = 'rgb(100, 140, 200)';
+          // Fallback if every cell is identical
+          color = 'rgb(120, 90, 150)';
         }
   
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
