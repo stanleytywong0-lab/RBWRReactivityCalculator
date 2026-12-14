@@ -501,32 +501,16 @@ function calculateSnapshot() {
   const gridEl = document.getElementById('gridDisplay');
   gridEl.innerHTML = '';
   
-  // 1. First pass: find true min/max across active cells
-  let min_pct = Infinity;
-  let max_pct = -Infinity;
-  
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (MASK[r][c]) {
-        const idx = ACTIVE_IDX[`${r},${c}`];
-        const p_frac = res.next_neutrons[idx] / MAX_PER_CELL;
-        const p_pct = Math.min(100, p_frac * 100);
-        if (p_pct < min_pct) min_pct = p_pct;
-        if (p_pct > max_pct) max_pct = p_pct;
-      }
-    }
-  }
-  
-  // 2. Color stops for a smooth diverging map (blue -> neutral -> red)
-  const blue    = [37, 99, 235];   // low power  (edges)
-  const neutral = [128, 128, 128]; // mid power
-  const red     = [239, 68, 68];   // high power (center)
+  // Define colors for the Absolute Scale (0% to 100%)
+  // Low Power (0%) -> Light Blue (visible on dark background)
+  // High Power (100%) -> Bright Red
+  const lowColor  = [100, 150, 255]; 
+  const highColor = [255, 50, 50];   
   
   const lerp = (a, b, t) => Math.round(a + (b - a) * t);
   const mix  = (c1, c2, t) =>
     `rgb(${lerp(c1[0], c2[0], t)}, ${lerp(c1[1], c2[1], t)}, ${lerp(c1[2], c2[2], t)})`;
   
-  // 3. Second pass: render with continuous interpolation (no hard threshold)
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -536,19 +520,12 @@ function calculateSnapshot() {
         const p_frac = res.next_neutrons[idx] / MAX_PER_CELL;
         const p_pct = Math.min(100, p_frac * 100);
   
-        let color = 'var(--panel)';
+        // Calculate 't' based on ABSOLUTE power (0 to 100)
+        // Clamp 't' so it stays between 0.0 and 1.0
+        const t = Math.max(0, Math.min(1, p_pct / 100));
   
-        if (max_pct > min_pct) {
-          // t = 0 at coldest (edge) -> 1 at hottest (center)
-          const t = (p_pct - min_pct) / (max_pct - min_pct);
-  
-          // Smoothly blend blue->neutral for the low half, neutral->red for the high half
-          color = (t < 0.5)
-            ? mix(blue, neutral, t / 0.5)
-            : mix(neutral, red, (t - 0.5) / 0.5);
-        } else {
-          color = 'rgb(128, 128, 128)'; // fallback if all cells identical
-        }
+        // Smoothly interpolate from Blue (low) to Red (high)
+        const color = mix(lowColor, highColor, t);
   
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
       }
