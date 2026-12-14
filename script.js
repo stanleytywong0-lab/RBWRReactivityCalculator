@@ -1,7 +1,7 @@
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;   
 const GAME_SCALING = 0.00025;
 
-// Cross Geometry
+// Cross Geometry (Top-Down 2D View)
 const MASK = [
   [0,0,1,1,0,0],
   [0,1,1,1,1,0],
@@ -47,7 +47,7 @@ function validateRange(value, min, max, name) {
 }
 
 // ══════════════════════════════════════════════
-// Neighbor Precomputation
+// Neighbor Precomputation (2D Surface)
 // ══════════════════════════════════════════════
 const NEIGHBORS = Array(NUM_CELLS).fill(null).map(() => ({ list: [], missing_weight: 0 }));
 
@@ -306,7 +306,7 @@ function stepGrid(neutrons, iodine, xenon, type, recirc, rods, density, fuel, dt
     next_neutrons[i] += reflected;
   }
 
-  // 3. Reactivity & Power Update
+  // 3. Reactivity & Power Update (Uniform Rods)
   const rod_term_base = 0.2 + (rods * 0.8 / 100.0);
   
   for (let i = 0; i < NUM_CELLS; i++) {
