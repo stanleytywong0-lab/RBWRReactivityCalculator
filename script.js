@@ -500,6 +500,24 @@ function calculateSnapshot() {
 
   const gridEl = document.getElementById('gridDisplay');
   gridEl.innerHTML = '';
+  
+  // 1. First pass: Find the true min and max power across all active cells
+  let min_pct = Infinity;
+  let max_pct = -Infinity;
+  
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (MASK[r][c]) {
+        const idx = ACTIVE_IDX[`${r},${c}`];
+        const p_frac = res.next_neutrons[idx] / MAX_PER_CELL;
+        const p_pct = Math.min(100, p_frac * 100);
+        if (p_pct < min_pct) min_pct = p_pct;
+        if (p_pct > max_pct) max_pct = p_pct;
+      }
+    }
+  }
+  
+  // 2. Second pass: Render the grid with the fixed normalized colormap
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (!MASK[r][c]) {
@@ -508,13 +526,23 @@ function calculateSnapshot() {
         const idx = ACTIVE_IDX[`${r},${c}`];
         const p_frac = res.next_neutrons[idx] / MAX_PER_CELL;
         const p_pct = Math.min(100, p_frac * 100);
-        
+  
         let color = 'var(--panel)';
-        if (p_pct > 0) {
-          if (p_pct < 50) color = `rgba(77,166,255,${0.2 + (p_pct/50)*0.8})`;
-          else color = `rgba(231,76,60,${0.2 + ((p_pct-50)/50)*0.8})`;
+  
+        if (max_pct > min_pct) {
+          const t = (p_pct - min_pct) / (max_pct - min_pct);
+  
+          if (t < 0.5) {
+            const k = (0.5 - t) * 2;
+            color = `rgba(77, 166, 255, ${0.25 + 0.75 * k})`;
+          } else {
+            const k = (t - 0.5) * 2;
+            color = `rgba(231, 76, 60, ${0.25 + 0.75 * k})`;
+          }
+        } else {
+          color = 'rgba(255, 255, 255, 0.2)';
         }
-        
+  
         gridEl.innerHTML += `<div class="grid-cell" style="background: ${color};">${p_pct.toFixed(1)}%</div>`;
       }
     }
