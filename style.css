@@ -312,6 +312,23 @@ table.log tr:hover td { background: var(--panel-2); }
   font-family: 'Consolas', monospace;
 }
 
+/* Grid Cell Styles */
+.grid-cell {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 4px;
+  text-align: center;
+  font-family: 'Consolas', monospace;
+  font-size: 0.75rem;
+  font-weight: bold;
+  transition: background 0.2s;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 footer {
   text-align: center;
   color: var(--muted);
@@ -327,4 +344,5 @@ footer {
   header h1 { font-size: 1.3rem; }
   .big-result .value { font-size: 1.5rem; }
   .live-stats { grid-template-columns: 1fr; }
+  .grid-cell { font-size: 0.6rem; padding: 4px 2px; }
 }
