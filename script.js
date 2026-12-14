@@ -974,21 +974,4 @@ function renderDuration(history, sfAt, snap) {
 onReactorTypeChange();
 updatePreviews();
 updateRealTimePreview();
-checkSaveOnLoad();      const tTo = history[segEnd].t / 60;
-      html += `<div class="timeline-row">
-        <div class="cat">${cats[segStart]}</div>
-        <div>${tFrom.toFixed(1)}</div>
-        <div>${tTo.toFixed(1)}</div>
-        <div>${(tTo - tFrom).toFixed(1)}</div>
-      </div>`;
-      segStart = i;
-    }
-  }
-  html += `</div></div>`;
-  return html;
-}
-
-onReactorTypeChange();
-updatePreviews();
-updateRealTimePreview();
 checkSaveOnLoad();
