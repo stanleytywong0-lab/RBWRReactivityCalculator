@@ -369,19 +369,19 @@ function calculateSnapshot() {
   warnEl.style.display = 'block';
   if (type === 'Stable') {
     warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
-    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);';
+    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'Classic') {
     warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
-    warnEl.style.cssText = 'background:rgba(77,166,255,0.15);color:var(--accent);border:1px solid var(--accent);';
+    warnEl.style.cssText = 'background:rgba(77,166,255,0.15);color:var(--accent);border:1px solid var(--accent);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'Self-Circulating') {
     warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
-    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);';
+    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
     warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
-    warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);';
+    warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);padding:12px;border-radius:6px;font-weight:bold;';
     rmkChecklist.style.display = 'block';
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
@@ -429,7 +429,6 @@ function calculateSnapshot() {
     else rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
   }
 
-  // ✅ RESTORED: Improvement Methods section
   document.getElementById('snapshotImprovements').innerHTML =
     buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
 
@@ -437,7 +436,9 @@ function calculateSnapshot() {
   document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
 }
 
-// ✅ RESTORED: Improvement Methods builder
+// ══════════════════════════════════════════════
+// Improvement Methods
+// ══════════════════════════════════════════════
 function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type) {
   const calib = MODE_CONSTANTS[type] || 1.406;
   let html = `<div class="improvement"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
@@ -778,6 +779,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const last = history[history.length - 1];
   const finalSf = sfAt(history.length - 1);
   const finalCat = criticalityCategory(finalSf);
+  const endXenonTerm = 1 - last.xenon;
+
   html += `<div class="panel"><h2>Transient Summary</h2>
     <table class="factor-table">
       <tr><td>Xenon</td><td>${(snap.xenon01*100).toFixed(1)}%</td><td>${(last.xenon*100).toFixed(1)}%</td></tr>
@@ -785,6 +788,19 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     </table>
     <div class="status ${finalCat.cls}">Final: ${finalCat.sym} ${finalCat.label}</div>
   </div>`;
+
+  // Hands-Off Projection sections
+  html += renderPeriodDrift(history, sfAt, periodAt, handsOff);
+  html += renderDuration(history, sfAt, snap);
+
+  html += `<div class="panel">
+    <h2>Post-Transient Improvement Methods</h2>
+    <div style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
+      Based on end state: reactivity ${(finalSf*100).toFixed(1)}%, xenon ${(last.xenon*100).toFixed(1)}%
+    </div>
+    ${buildImprovementsHTML(finalSf, snap.recirc, snap.voidCoeff, snap.rodTerm, snap.densityTerm, snap.fuelTerm, endXenonTerm, last.power*100, snap.rods, last.xenon, snap.type)}
+  </div>`;
+
   html += `<div class="panel" style="text-align: center;"><button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset Calculator & Start Over</button></div>`;
 
   container.innerHTML = html;
@@ -811,6 +827,92 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', borderWidth: 2, fill: true, backgroundColor: 'rgba(240,180,41,0.1)', pointRadius: 0 }] }, options: getChartOptions('Period (s)') }));
 }
 
+function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
+  const n = history.length;
+  const idxs = [0, Math.floor(n/2), n-1];
+  const labels = ['Start', 'Middle', 'End'];
+
+  const periodLabel = (p) => {
+    if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
+    if (!isFinite(p)) return { text: 'INFINITE (critical)', cls: 'period-inf' };
+    if (p > 0) return { text: `+${p.toFixed(2)} s (POWER RISING)`, cls: 'period-pos' };
+    return { text: `${p.toFixed(2)} s (POWER FALLING)`, cls: 'period-neg' };
+  };
+
+  let html = `<div class="panel"><h2>Reactor Period Drift Analysis</h2>
+    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
+
+  labels.forEach((lab, i) => {
+    const idx = idxs[i];
+    const p = periodAt(idx);
+    const pl = periodLabel(p);
+    const tMin = history[idx].t / 60;
+    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
+  });
+  html += `</div>`;
+
+  const pStart = periodAt(0);
+  const pEnd = periodAt(n-1);
+  html += `<div class="improvement"><h4>Drift direction (start → end)</h4><ul>`;
+  if (!isFinite(pStart) || !isFinite(pEnd)) {
+    html += `<li>Involves infinite period — reactor crosses criticality.</li>`;
+  } else if (pStart > 0 && pEnd > 0) {
+    html += `<li>Period ${pEnd > pStart ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+  } else if (pStart < 0 && pEnd < 0) {
+    html += `<li>Negative period ${Math.abs(pEnd) > Math.abs(pStart) ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+  }
+  html += `</ul></div>`;
+
+  if (handsOff) {
+    html += `<div class="verdict ok"><b>HANDS-OFF PERIOD VERDICT:</b><br>`;
+    html += `Doing nothing leads to period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.</div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function renderDuration(history, sfAt, snap) {
+  const n = history.length;
+  const cats = [];
+  for (let i = 0; i < n; i++) cats.push(criticalityCategory(sfAt(i)).label);
+
+  const startCat = cats[0];
+  let changeIdx = null;
+  for (let i = 1; i < n; i++) if (cats[i] !== startCat) { changeIdx = i; break; }
+  const totalMin = history[n-1].t / 60;
+
+  let html = `<div class="panel"><h2>Duration Analysis</h2>
+    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
+  html += `<div class="period-line"><span class="time">Current state</span><span class="period">${startCat}</span></div>`;
+
+  if (changeIdx === null) {
+    html += `<div class="period-line"><span class="time">Duration</span><span class="period">ENTIRE simulation (${totalMin.toFixed(1)} game-min)</span></div>`;
+  } else {
+    html += `<div class="period-line"><span class="time">Changes to ${cats[changeIdx]} at</span><span class="period">t = ${(history[changeIdx].t/60).toFixed(1)} game-min</span></div>`;
+  }
+  html += `</div>`;
+
+  html += `<div style="margin-top:14px;">
+    <div class="timeline-row header"><div>Category</div><div>From</div><div>To</div><div>Duration</div></div>`;
+  let segStart = 0;
+  for (let i = 1; i <= n; i++) {
+    if (i === n || cats[i] !== cats[segStart]) {
+      const segEnd = i - 1;
+      const tFrom = history[segStart].t / 60;
+      const tTo = history[segEnd].t / 60;
+      html += `<div class="timeline-row">
+        <div class="cat">${cats[segStart]}</div>
+        <div>${tFrom.toFixed(1)}</div>
+        <div>${tTo.toFixed(1)}</div>
+        <div>${(tTo - tFrom).toFixed(1)}</div>
+      </div>`;
+      segStart = i;
+    }
+  }
+  html += `</div></div>`;
+  return html;
+}
+
 // ══════════════════════════════════════════════
 // Live Server Sync
 // ══════════════════════════════════════════════
@@ -835,7 +937,8 @@ async function fetchLiveServers() {
       const opt = document.createElement('option');
       opt.value = s.jobId;
       const u1 = s.state.Unit1;
-      const label = `${s.jobId.slice(0, 8)}... | P:${s.playerCount} | APRM:${u1.APRM.toFixed(1)}% | Rods:${u1['Avg. Rod'].toFixed(1)}%`;
+      // ✅ Full Job ID shown (no truncation)
+      const label = `Job ID: ${s.jobId} | Players: ${s.playerCount} | APRM: ${u1.APRM.toFixed(1)}% | Rods: ${u1['Avg. Rod'].toFixed(1)}%`;
       opt.textContent = label;
       select.appendChild(opt);
     });
@@ -891,7 +994,8 @@ async function loadServerState(jobId, unit = 'Unit1') {
 
     switchInputMode('manual');
 
-    if(status) { status.textContent = `✅ Loaded ${unit} from ${jobId.slice(0, 8)}...`; status.style.color = 'var(--green)'; }
+    // ✅ Full Job ID in status message
+    if(status) { status.textContent = `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Load error:', error);
     if(status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
