@@ -972,12 +972,18 @@ async function loadServerState(jobId, unit = 'Unit1') {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
+    // Auto-fill calculator inputs
     document.getElementById('aprm').value = data.APRM.toFixed(2);
     document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
+    
+    // Convert fractions (0-1) to percentages (0-100) for Xenon and Iodine
     document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
+    document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2); // ✅ NEW LINE ADDED
+    
     document.getElementById('pressure').value = data.Pressure.toFixed(1);
     document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+    
     if (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
       document.getElementById('fuel').value = data.EstimatedFuel.toFixed(2);
     }
