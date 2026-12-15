@@ -11,6 +11,13 @@ const MODE_CONSTANTS = {
   'RBMK':             { calibration: 1.165, voidSlope: 0.3, voidEff: 0.0, pressureEff:  0.0  }
 };
 
+const PRESSURE_BASE_KPA = 7100;
+const PRESSURE_RANGE_KPA = 10000;
+
+function normalizePressure(kPa) {
+  return (kPa - PRESSURE_BASE_KPA) / PRESSURE_RANGE_KPA;
+}
+
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
 function getVal(id) { return parseFloat(document.getElementById(id).value); }
@@ -43,7 +50,6 @@ function onReactorTypeChange() {
 
   recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
 
-  // Hide Steam Pressure field in Classic mode (forced circulation dominant)
   const pressureField = document.getElementById('pressureField');
   if (pressureField) {
     pressureField.style.display = (type === 'Classic') ? 'none' : 'flex';
@@ -79,9 +85,10 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure
   const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
 
   // Steam pressure effect only for non-Classic, non-RBMK modes
+  // At 7100 kPa baseline, pressureTerm = 1.0 (neutral)
   let pressureTerm = 1.0;
   if (type !== 'Classic' && type !== 'RBMK') {
-    const pNorm = (pressure - 50) / 50;
+    const pNorm = normalizePressure(pressure);
     pressureTerm = 1.0 + cfg.pressureEff * pNorm;
   }
 
@@ -142,13 +149,16 @@ function updatePreviews() {
     document.getElementById('densityOut').textContent = 'Water Density: —';
   }
 
-  if (!isNaN(pressure) && document.getElementById('pressureOut')) {
+  if (document.getElementById('pressureOut')) {
+    const pOut = document.getElementById('pressureOut');
     if (type === 'Classic') {
-      document.getElementById('pressureOut').textContent = 'Not used in Classic mode';
+      pOut.textContent = 'Not used in Classic mode';
+    } else if (isNaN(pressure)) {
+      pOut.textContent = 'RBMK Base: 7100 kPa';
     } else {
-      const pNorm = (pressure - 50) / 50;
+      const pNorm = normalizePressure(pressure);
       const pEff = 1.0 + cfg.pressureEff * pNorm;
-      document.getElementById('pressureOut').textContent = `Pressure Coeff: ${pEff.toFixed(4)}`;
+      pOut.textContent = `Pressure Coeff: ${pEff.toFixed(4)} (base 7100 kPa)`;
     }
   }
 }
@@ -213,7 +223,7 @@ function resetAll() {
   document.getElementById('aprm').value = '57.69';
   document.getElementById('recirc').value = '37';
   document.getElementById('temp').value = '287';
-  document.getElementById('pressure').value = '60';
+  document.getElementById('pressure').value = '7100';
   document.getElementById('rods').value = '72.03';
   document.getElementById('fuel').value = '69.13';
   document.getElementById('xenon').value = '14.6';
@@ -287,7 +297,7 @@ function calculateSnapshot() {
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
-  const pressure = getVal('pressure') || 60;
+  const pressure = getVal('pressure') || 7100;
   const rods = getVal('rods');
   const fuel = getVal('fuel');
   const xenonPct = getVal('xenon');
@@ -318,7 +328,6 @@ function calculateSnapshot() {
   SNAPSHOT = { type, aprm, recirc, temp, pressure, rods, fuel, xenonPct, xenon01,
                density, voidCoeff, sf, period, cat, rate };
 
-  // Reactor Type Warnings
   const warnEl = document.getElementById('typeWarning');
   const rmkRodWarn = document.getElementById('rmkRodWarning');
   const rmkChecklist = document.getElementById('rmkChecklist');
