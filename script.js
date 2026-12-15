@@ -2,13 +2,30 @@ const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;
 const GAME_SCALING = 0.00025;
 
 // ══════════════════════════════════════════════
-// 1D Reactor Mode Constants
+// Per-Mode Calibration Multipliers (CRITICAL)
 // ══════════════════════════════════════════════
 const MODE_CONSTANTS = {
-  'Stable':           { calibration: 1.165, voidSlope: 0.4, voidEff: 1.2, pressureEff: -0.15 },
-  'Classic':          { calibration: 1.165, voidSlope: 0.3, voidEff: 1.0, pressureEff:  0.0  },
-  'Self-Circulating': { calibration: 1.165, voidSlope: 0.2, voidEff: 0.8, pressureEff: -0.25 },
-  'RBMK':             { calibration: 1.165, voidSlope: 0.3, voidEff: 0.0, pressureEff:  0.0  }
+  'Stable': 1.25,
+  'Classic': 1.406,
+  'Self-Circulating': 2.05,
+  'RBMK': 1.0
+};
+
+// ══════════════════════════════════════════════
+// Per-Mode Void & Pressure Physics Parameters
+// ══════════════════════════════════════════════
+const VOID_PARAMS = {
+  'Stable':           { voidSlope: 0.4, voidEff: 1.2 },
+  'Classic':          { voidSlope: 0.3, voidEff: 1.0 },
+  'Self-Circulating': { voidSlope: 0.2, voidEff: 0.8 },
+  'RBMK':             { voidSlope: 0.3, voidEff: 0.0 }
+};
+
+const PRESSURE_EFF = {
+  'Stable': -0.15,
+  'Classic': 0.0,
+  'Self-Circulating': -0.25,
+  'RBMK': 0.0
 };
 
 const PRESSURE_BASE_KPA = 7100;
@@ -66,14 +83,14 @@ function calcWaterDensity(t) {
 function calcVoidCoeff(aprmPct, recircPct, type) {
   const aprmFrac = aprmPct / 100.0;
   const recircFrac = recircPct / 100.0;
-  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
+  const vp = VOID_PARAMS[type] || VOID_PARAMS.Classic;
 
   if (type === 'RBMK') {
     return 1.0 + 0.3 * aprmFrac; // Positive void coefficient
   }
 
-  const base = 1.0 - cfg.voidSlope * aprmFrac;
-  return Math.min(1.0, base + (1.0 - base) * (recircFrac * cfg.voidEff));
+  const base = 1.0 - vp.voidSlope * aprmFrac;
+  return Math.min(1.0, base + (1.0 - base) * (recircFrac * vp.voidEff));
 }
 
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure) {
@@ -82,18 +99,19 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure
   const fuelTerm = fuel / 100.0;
   const xenonTerm = 1.0 - xenon01;
 
-  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
+  const calibration = MODE_CONSTANTS[type] !== undefined ? MODE_CONSTANTS[type] : MODE_CONSTANTS.Classic;
 
-  // Steam pressure effect only for non-Classic, non-RBMK modes
-  // At 7100 kPa baseline, pressureTerm = 1.0 (neutral)
+  // Steam pressure effect only for non-Classic, non-RBMK modes.
+  // At 7100 kPa baseline, pressureTerm = 1.0 (neutral).
   let pressureTerm = 1.0;
   if (type !== 'Classic' && type !== 'RBMK') {
+    const pEff = PRESSURE_EFF[type] !== undefined ? PRESSURE_EFF[type] : 0.0;
     const pNorm = normalizePressure(pressure);
-    pressureTerm = 1.0 + cfg.pressureEff * pNorm;
+    pressureTerm = 1.0 + pEff * pNorm;
   }
 
   const rawSF = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff * pressureTerm;
-  const sf = rawSF * cfg.calibration;
+  const sf = rawSF * calibration;
   return Math.max(0.0001, sf);
 }
 
@@ -128,10 +146,10 @@ function updatePreviews() {
   const temp = getVal('temp');
   const pressure = getVal('pressure');
   const type = document.getElementById('reactorType').value;
-  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
+  const vp = VOID_PARAMS[type] || VOID_PARAMS.Classic;
 
   if (!isNaN(aprm)) {
-    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - cfg.voidSlope * (aprm/100);
+    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - vp.voidSlope * (aprm/100);
     document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
 
     if (!isNaN(recirc)) {
@@ -156,9 +174,10 @@ function updatePreviews() {
     } else if (isNaN(pressure)) {
       pOut.textContent = 'RBMK Base: 7100 kPa';
     } else {
+      const pEff = PRESSURE_EFF[type] !== undefined ? PRESSURE_EFF[type] : 0.0;
       const pNorm = normalizePressure(pressure);
-      const pEff = 1.0 + cfg.pressureEff * pNorm;
-      pOut.textContent = `Pressure Coeff: ${pEff.toFixed(4)} (base 7100 kPa)`;
+      const coeff = 1.0 + pEff * pNorm;
+      pOut.textContent = `Pressure Coeff: ${coeff.toFixed(4)} (base 7100 kPa)`;
     }
   }
 }
@@ -369,7 +388,7 @@ function calculateSnapshot() {
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${(fuel/100).toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${(1 - xenon01).toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (${type})</td></tr>
-    <tr><td>Calibration</td><td>× ${MODE_CONSTANTS[type].calibration}</td></tr>
+    <tr><td>Calibration</td><td>× ${MODE_CONSTANTS[type]}</td></tr>
   `;
 
   document.getElementById('sfValue').textContent = (sf * 100).toFixed(1) + '%';
