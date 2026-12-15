@@ -5,7 +5,7 @@ const GAME_SCALING = 0.00025;
 // Per-Mode Calibration Multipliers (CRITICAL)
 // ══════════════════════════════════════════════
 const MODE_CONSTANTS = {
-  'Stable': 1.25,
+  'Stable': 1.43,
   'Classic': 1.406,
   'Self-Circulating': 2.05,
   'RBMK': 1.0
