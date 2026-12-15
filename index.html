@@ -9,7 +9,7 @@
 </head>
 <body>
 <div class="container">
-
+  
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
@@ -28,107 +28,109 @@
     <p>Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec</p>
   </header>
 
-<div class="panel" id="inputPanel">
-  <h2>Reactor Inputs</h2>
-  
-  <!-- ═══════ MODE TOGGLE ═══════ -->
-  <div style="display: flex; gap: 10px; margin-bottom: 20px;">
-    <button id="btnManual" onclick="switchInputMode('manual')" style="flex:1; padding: 12px; background: var(--accent); border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; font-size: 1rem;">✍️ Manual Input</button>
-    <button id="btnAuto" onclick="switchInputMode('auto')" style="flex:1; padding: 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-weight: bold; cursor: pointer; font-size: 1rem;">📡 Auto Input (Live)</button>
-  </div>
+  <!-- ═══════ INPUT PANEL ═══════ -->
+  <div class="panel" id="inputPanel">
+    <h2>Reactor Inputs</h2>
+    
+    <!-- ═══ MODE TOGGLE ═══ -->
+    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+      <button id="btnManual" onclick="switchInputMode('manual')" style="flex:1; padding: 12px; background: var(--accent); border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; font-size: 1rem;">✍️ Manual Input</button>
+      <button id="btnAuto" onclick="switchInputMode('auto')" style="flex:1; padding: 12px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-weight: bold; cursor: pointer; font-size: 1rem;">📡 Auto Input (Live)</button>
+    </div>
 
-  <!-- ═══════ MANUAL INPUT SECTION ═══════ -->
-  <div id="manualInputSection">
-    <div class="grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
-      <div class="field">
-        <label for="reactorType">Reactor Configuration</label>
-        <select id="reactorType" onchange="updatePreviews(); onReactorTypeChange();">
-          <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
-          <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
-          <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
-          <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
+    <!-- ═══ MANUAL INPUT SECTION ═══ -->
+    <div id="manualInputSection">
+      <div class="grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
+        <div class="field">
+          <label for="reactorType">Reactor Configuration</label>
+          <select id="reactorType" onchange="updatePreviews(); onReactorTypeChange();">
+            <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
+            <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
+            <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
+            <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
+          <input type="number" id="aprm" value="80" min="0" max="100" step="0.1">
+          <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
+        </div>
+        <div class="field">
+          <label for="recirc">Recirculation Pump (%) <span class="hint">[0–100]</span></label>
+          <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
+          <div class="derived" id="voidOut">Void Coeff: —</div>
+          <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: Moderate</div>
+          <div id="rmkRecircWarning" style="display: none; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red); padding: 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">⚠️ RBMK INVERSE: Increasing recirculation drives power DOWN.</div>
+        </div>
+        <div class="field">
+          <label for="temp">Core Temperature (°C) <span class="hint">[20–360]</span></label>
+          <input type="number" id="temp" value="280" min="20" max="360" step="1">
+          <div class="derived" id="densityOut">Water Density: —</div>
+        </div>
+        <div class="field">
+          <label for="rods">Control Rods Pulled (%) <span class="hint">[0–100]</span></label>
+          <input type="number" id="rods" value="60" min="0" max="100" step="0.1">
+          <div class="derived">0% = fully in · 100% = fully out</div>
+        </div>
+        <div class="field">
+          <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
+          <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
+          <div class="derived">Percentage of original fuel</div>
+        </div>
+        <div class="field">
+          <label for="xenon">Xenon Poisoning (%) <span class="hint">[0–100]</span></label>
+          <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
+          <div class="derived">0% = fresh · 100% = max poison</div>
+        </div>
+        <div class="field" id="pressureField">
+          <label for="pressure">Steam Pressure (kPa) <span class="hint">[0–10000]</span></label>
+          <input type="number" id="pressure" value="7100" min="0" max="10000" step="10">
+          <div class="derived" id="pressureOut">RBMK Base: 7100 kPa</div>
+        </div>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div class="btn-row">
+        <button onclick="calculateSnapshot()">📊 Calculate Snapshot</button>
+        <button class="secondary" onclick="clearInputs()">🧹 Clear Inputs</button>
+      </div>
+    </div>
+
+    <!-- ═══ AUTO INPUT (LIVE) SECTION ═══ -->
+    <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
+      <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
+      
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
+        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
+        <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
+          <option value="">-- Select a Server --</option>
         </select>
       </div>
-    </div>
-
-    <div class="grid">
-      <div class="field">
-        <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="aprm" value="80" min="0" max="100" step="0.1">
-        <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
+      
+      <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
+        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
+        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
+        <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
-      <div class="field">
-        <label for="recirc">Recirculation Pump (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
-        <div class="derived" id="voidOut">Void Coeff: —</div>
-        <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: Moderate</div>
-        <div id="rmkRecircWarning" style="display: none; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red); padding: 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">⚠️ RBMK INVERSE: Increasing recirculation drives power DOWN.</div>
+      
+      <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px;"></div>
+      
+      <div style="margin-top: 16px; text-align: center;">
+        <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
       </div>
-      <div class="field">
-        <label for="temp">Core Temperature (°C) <span class="hint">[20–360]</span></label>
-        <input type="number" id="temp" value="280" min="20" max="360" step="1">
-        <div class="derived" id="densityOut">Water Density: —</div>
-      </div>
-      <div class="field">
-        <label for="rods">Control Rods Pulled (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="rods" value="60" min="0" max="100" step="0.1">
-        <div class="derived">0% = fully in · 100% = fully out</div>
-      </div>
-      <div class="field">
-        <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
-        <div class="derived">Percentage of original fuel</div>
-      </div>
-      <div class="field">
-        <label for="xenon">Xenon Poisoning (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
-        <div class="derived">0% = fresh · 100% = max poison</div>
-      </div>
-      <div class="field" id="pressureField">
-        <label for="pressure">Steam Pressure (kPa) <span class="hint">[0–10000]</span></label>
-        <input type="number" id="pressure" value="7100" min="0" max="10000" step="10">
-        <div class="derived" id="pressureOut">RBMK Base: 7100 kPa</div>
-      </div>
-    </div>
-
-    <div class="error-msg" id="errorMsg"></div>
-
-    <div class="btn-row">
-      <button onclick="calculateSnapshot()">📊 Calculate Snapshot</button>
-      <button class="secondary" onclick="clearInputs()">🧹 Clear Inputs</button>
     </div>
   </div>
 
-  <!-- ═══════ AUTO INPUT (LIVE) SECTION ═══════ -->
-  <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
-    <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
-    
-    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
-      <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
-      <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
-        <option value="">-- Select a Server --</option>
-      </select>
-    </div>
-    
-    <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-      <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
-      <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
-      <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
-      <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
-    </div>
-    
-    <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px;"></div>
-    
-    <div style="margin-top: 16px; text-align: center;">
-      <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
-    </div>
-  </div>
-</div>
-
-  <!-- Snapshot Results -->
+  <!-- ═══════ SNAPSHOT RESULTS ═══════ -->
   <div class="panel results" id="snapshotPanel">
     <h2>Snapshot Results</h2>
-
+    
+    <!-- RBMK Warnings (in snapshot panel, not input panel) -->
     <div id="rmkRodWarning" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red);">
       🚨 DANGER: RBMK Rod Inverse Effect! Graphite displacers are killing the reaction. Power will drop.
     </div>
@@ -144,26 +146,17 @@
     </div>
 
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
-
+    
     <table class="factor-table" id="factorTable"></table>
-
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
-      <div class="label">SomeFactors (Reactivity % of critical)</div>
+      <div class="label">SomeFactors (reactivity % of critical)</div>
     </div>
-
     <div class="status" id="statusBadge"></div>
     <div id="periodInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;"></div>
     <div id="rateInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;font-weight:bold;"></div>
     <div id="realLifeInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);"></div>
 
-    <!-- RESTORED: Hands-Off Projection (Do Nothing) -->
-    <div class="sub-section">
-      <h3>Hands-Off Projection (Do Nothing — 30 game-min)</h3>
-      <div id="snapshotHandsOff"></div>
-    </div>
-
-    <!-- RESTORED: Quantitative Improvement Methods -->
     <div class="sub-section">
       <h3>Improvement Methods</h3>
       <div id="snapshotImprovements"></div>
@@ -176,15 +169,17 @@
     </div>
   </div>
 
-  <!-- Transient Panel -->
+  <!-- ═══════ TRANSIENT PANEL ═══════ -->
   <div class="panel results" id="transientPanel">
     <h2>Transient Simulation</h2>
+
     <div class="grid">
       <div class="field">
         <label for="iodine">Starting Iodine (%) <span class="hint">[0–100]</span></label>
         <input type="number" id="iodine" value="0" min="0" max="100" step="0.1">
         <div class="derived">0% if fresh core</div>
       </div>
+      
       <div class="field">
         <label for="timeUnit">Time Unit</label>
         <select id="timeUnit" onchange="onTimeUnitChange()">
@@ -193,6 +188,7 @@
         </select>
         <div class="derived">Choose how to input duration</div>
       </div>
+
       <div class="field">
         <label for="minutes">Simulate Duration <span id="durLabel" class="hint">(game-min)</span></label>
         <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
@@ -201,7 +197,9 @@
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Operator Behaviour</label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
+        Operator Behaviour
+      </label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="behavior" value="handsoff" checked>
@@ -221,13 +219,17 @@
     </div>
 
     <div id="schedulePanel" style="display:none;margin-top:16px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">Power Schedule (game-min @ APRM %)</label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">
+        Power Schedule (game-min @ APRM %)
+      </label>
       <div id="scheduleRows"></div>
       <button class="secondary" onclick="addScheduleRow()" style="margin-top:8px;">+ Add Segment</button>
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Simulation Mode</label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
+        Simulation Mode
+      </label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="simMode" value="static" checked onchange="toggleSimMode()">
@@ -247,7 +249,9 @@
     </div>
 
     <div id="speedPanel" style="display:none; margin-top:16px; background: var(--panel-2); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
-      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">Simulation Speed</label>
+      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">
+        Simulation Speed
+      </label>
       <div style="display:flex; gap:16px;">
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1" checked> 1x (Real-time)</label>
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1.5"> 1.5x Faster</label>
@@ -261,10 +265,11 @@
     </div>
   </div>
 
+  <!-- ═══════ TRANSIENT RESULTS ═══════ -->
   <div class="results" id="transientResults"></div>
 
   <footer>
-    RBWR Reactivity Calculator · 1D Core Physics Solver · All values are game-tuned
+    RBWR Reactivity Calculator · Simplified reactor physics for games · All values are game-tuned
   </footer>
 </div>
 
