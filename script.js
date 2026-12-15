@@ -428,23 +428,142 @@ function calculateSnapshot() {
     }
   }
 
+  // Snapshot Hands-Off Projection (30 game-min)
+  const handsOffHist = projectHandsOff(SNAPSHOT, 30);
+  document.getElementById('snapshotHandsOff').innerHTML =
+    buildHandsOffSummaryHTML(handsOffHist, SNAPSHOT, 30);
+
   document.getElementById('snapshotImprovements').innerHTML =
-    buildImprovementsHTML(sf, recirc, type, rods);
+    buildImprovementsHTML(SNAPSHOT);
 
   document.getElementById('snapshotPanel').classList.add('visible');
   document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
 }
 
-function buildImprovementsHTML(sf, recirc, type, rods) {
+// ══════════════════════════════════════════════
+// Hands-Off Projection & Summary
+// ══════════════════════════════════════════════
+function projectHandsOff(snap, gameMinutes) {
+  const nSteps = Math.max(1, Math.floor(gameMinutes * 60));
+  const powers = [];
+  for (let i = 0; i < nSteps; i++) powers.push(snap.aprm / 100.0);
+  return simulate1D(snap.xenon01, snap.xenon01, powers, snap.type, snap.recirc, snap.rods, snap.density, snap.fuel, snap.pressure);
+}
+
+function buildHandsOffSummaryHTML(history, snap, minutes) {
+  if (!history || history.length < 2) return '<div class="improvement">No history.</div>';
+  const n = history.length;
+  const idxs = [0, Math.floor(n/2), n-1];
+  const labels = ['Start', 'Middle', 'End'];
+
+  const periodAt = (i) => reactorPeriod(history[i].sf);
+  const sfAt = (i) => history[i].sf;
+
+  const periodLabel = (p) => {
+    if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
+    if (!isFinite(p)) return { text: 'INFINITE (critical)', cls: 'period-inf' };
+    if (p > 0) return { text: `+${p.toFixed(2)} s (POWER RISING)`, cls: 'period-pos' };
+    return { text: `${p.toFixed(2)} s (POWER FALLING)`, cls: 'period-neg' };
+  };
+
+  let html = `<div class="improvement"><h4>Hands-Off: Do Nothing for ${minutes} game-min (APRM held at ${snap.aprm.toFixed(1)}%)</h4>`;
+  labels.forEach((lab, i) => {
+    const idx = idxs[i];
+    const p = periodAt(idx);
+    const pl = periodLabel(p);
+    const tMin = history[idx].t / 60;
+    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
+  });
+
+  const signs = [];
+  for (let i = 0; i < n; i++) {
+    const p = periodAt(i);
+    if (isNaN(p)) signs.push('nan');
+    else if (!isFinite(p)) signs.push('inf');
+    else if (p > 0) signs.push('+');
+    else signs.push('-');
+  }
+
+  html += `<div style="margin-top:8px;">`;
+  if (!signs.includes('nan')) {
+    if (!signs.includes('+') && !signs.includes('-') && signs.includes('inf')) {
+      html += `Period sign: STABLE (inf the whole time) → Reactor is CRITICAL (stable).`;
+    } else if (!signs.includes('-') && !signs.includes('inf')) {
+      html += `Period sign: STABLE (+ the whole time) → Power was RISING for the entire window.`;
+    } else if (!signs.includes('+') && !signs.includes('inf')) {
+      html += `Period sign: STABLE (- the whole time) → Power was FALLING for the entire window.`;
+    } else {
+      html += `Period sign changes detected (${signs.filter((s,i)=>i>0 && s!==signs[i-1]).length}).`;
+    }
+  }
+  html += `</div>`;
+
+  const pStart = periodAt(0);
+  const pEnd = periodAt(n-1);
+
+  html += `<ul style="margin-top:8px;">`;
+  if (!isFinite(pStart) || !isFinite(pEnd)) {
+    html += `<li>Involves infinite period — reactor crosses criticality.</li>`;
+  } else if (pStart > 0 && pEnd > 0) {
+    if (pEnd > pStart) {
+      html += `<li>Period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--green);">→ Drifting TOWARD critical (slowing).</li>`;
+    } else {
+      html += `<li>Period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--red);">→ Drifting AWAY from critical (faster).</li>`;
+    }
+  } else if (pStart < 0 && pEnd < 0) {
+    if (Math.abs(pEnd) > Math.abs(pStart)) {
+      html += `<li>Negative period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--red);">→ Power falling FASTER (away from critical).</li>`;
+    } else {
+      html += `<li>Negative period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--green);">→ Power falling SLOWER (recovering toward critical).</li>`;
+    }
+  } else if (signs[0] !== signs[n-1]) {
+    html += `<li>Period FLIPS SIGN during window — reactor crosses criticality.</li>`;
+  }
+  html += `</ul>`;
+
+  // Verdict
+  html += `<div class="verdict ${pEnd < pStart && pStart < 0 ? 'ok' : 'warn'}" style="margin-top:8px;"><b>HANDS-OFF VERDICT:</b><br>`;
+  if (signs[0] === '+' && signs[n-1] === '+') {
+    html += `If you do nothing: power KEEPS RISING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
+    if (pEnd < pStart) html += `⚠ Period is SHORTENING — power rises faster over time.`;
+    else html += `Period is lengthening — rise slows (approaching stable).`;
+  } else if (signs[0] === '-' && signs[n-1] === '-') {
+    html += `If you do nothing: power KEEPS FALLING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
+    if (Math.abs(pEnd) < Math.abs(pStart)) html += `Period is shortening (less negative) — fall slows (recovering toward critical).`;
+    else html += `⚠ Period is lengthening (more negative) — fall accelerates (drifting away from critical).`;
+  } else if (signs[0] === 'inf' || signs[n-1] === 'inf') {
+    html += `Period reaches INFINITE (critical) during the window. Reactor self-stabilizes at criticality.`;
+  } else if (signs[0] !== signs[n-1]) {
+    html += `Period FLIPS SIGN during the window. Reactor crosses criticality — power direction reverses.`;
+  } else {
+    html += `Period stays undefined — check SomeFactors values.`;
+  }
+  html += `</div></div>`;
+  return html;
+}
+
+// ══════════════════════════════════════════════
+// Quantitative Improvement Methods
+// ══════════════════════════════════════════════
+function buildImprovementsHTML(snap) {
+  const { type, aprm, recirc, temp, pressure, rods, fuel, xenonPct, xenon01, density, voidCoeff, sf } = snap;
   let html = `<div class="improvement"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
+  const evalSF = (rds, den, fl, xe01, vc, typ, prs) =>
+    calcSomeFactors(rds, den, fl, xe01, vc, typ, prs);
+
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
-    if (recirc > 0 && type === 'RBMK') {
-      html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity</li>`;
-    } else if (recirc < 100 && type !== 'RBMK') {
-      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: Adds reactivity</li>`;
+    if (recirc < 100 && type !== 'RBMK') {
+      const vc100 = calcVoidCoeff(aprm, 100, type);
+      const sf100 = evalSF(rods, density, fuel, xenon01, vc100, type, pressure);
+      const gain = (sf100 - sf) * 100;
+      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: <b>${gain >= 0 ? '+' : ''}${gain.toFixed(2)}%</b> reactivity</li>`;
     }
     html += `</ul></div>`;
     return html;
@@ -455,18 +574,83 @@ function buildImprovementsHTML(sf, recirc, type, rods) {
     : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
 
   html += `<ul>`;
-  if (recirc > 0 && type === 'RBMK') {
-    html += `<li><b>1. Recirculation (RBMK):</b> Lowering recirculation INCREASES reactivity</li>`;
-  } else if (recirc < 100 && type !== 'RBMK') {
-    html += `<li><b>1. Recirculation:</b> Increasing recirculation adds reactivity</li>`;
+
+  // 1. Recirculation
+  if (type === 'RBMK') {
+    html += `<li><b>1. Recirculation (RBMK):</b> Inverse effect is on maintenance (not active in 1D).</li>`;
+  } else if (recirc < 100) {
+    const vc100 = calcVoidCoeff(aprm, 100, type);
+    const sf100 = evalSF(rods, density, fuel, xenon01, vc100, type, pressure);
+    const totalGain = (sf100 - sf) * 100;
+    const perPct = recirc < 100 ? totalGain / (100 - recirc) : 0;
+    html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>${totalGain >= 0 ? '+' : ''}${totalGain.toFixed(2)}%</b> reactivity (≈ ${perPct >= 0 ? '+' : ''}${perPct.toFixed(3)}% per 1% recirc)`;
+    const targets = [Math.min(100, recirc + 10), Math.min(100, recirc + 20), 100].filter((v, i, a) => v > recirc && a.indexOf(v) === i);
+    if (targets.length) {
+      html += `<br><span style="color:var(--muted);">`;
+      targets.forEach(t => {
+        const vcT = calcVoidCoeff(aprm, t, type);
+        const sfT = evalSF(rods, density, fuel, xenon01, vcT, type, pressure);
+        const g = (sfT - sf) * 100;
+        html += `• ${recirc.toFixed(0)}% → ${t.toFixed(0)}%: ${g >= 0 ? '+' : ''}${g.toFixed(2)}% &nbsp;`;
+      });
+      html += `</span>`;
+    }
+    html += `</li>`;
+  } else if (sf > 1 && recirc > 0 && type !== 'RBMK') {
+    const vc0 = calcVoidCoeff(aprm, 0, type);
+    const sf0 = evalSF(rods, density, fuel, xenon01, vc0, type, pressure);
+    const gain = (sf0 - sf) * 100;
+    html += `<li><b>1. Recirculation:</b> Reducing to 0% lowers reactivity by <b>${gain.toFixed(2)}%</b></li>`;
   }
 
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty</li>`;
-  } else if (sf < 1.0 && rods < 100) {
-    html += `<li><b>2. Control rods:</b> Pulling rods further out adds reactivity</li>`;
+  // 2. Control Rods
+  if (rods < 100) {
+    const sf100r = evalSF(100, density, fuel, xenon01, voidCoeff, type, pressure);
+    const totalGain = (sf100r - sf) * 100;
+    const perPct = (100 - rods) > 0 ? totalGain / (100 - rods) : 0;
+    html += `<li><b>2. Control rods:</b> ${rods.toFixed(2)}% → 100% gives <b>${totalGain >= 0 ? '+' : ''}${totalGain.toFixed(2)}%</b> (≈ ${perPct >= 0 ? '+' : ''}${perPct.toFixed(3)}% per 1% rod pull)</li>`;
+  } else if (sf > 1 && rods > 0) {
+    const sf0r = evalSF(0, density, fuel, xenon01, voidCoeff, type, pressure);
+    const gain = (sf0r - sf) * 100;
+    html += `<li><b>2. Control rods:</b> Inserting all rods lowers reactivity by <b>${gain.toFixed(2)}%</b></li>`;
   }
-  html += `</ul></div>`;
+
+  // 3. Xenon decay
+  if (xenonPct > 0) {
+    const sf0xe = evalSF(rods, density, fuel, 0, voidCoeff, type, pressure);
+    const fullGain = (sf0xe - sf) * 100;
+    html += `<li><b>3. Xenon decay:</b> ${xenonPct.toFixed(1)}% → 0% gives <b>${fullGain >= 0 ? '+' : ''}${fullGain.toFixed(2)}%</b>`;
+    const drops = [10, 25, 50].filter(d => d < xenonPct);
+    if (drops.length) {
+      html += `<br><span style="color:var(--muted);">Partial: ` + drops.map(d => {
+        const newXe01 = Math.max(0, xenon01 - d/100);
+        const sfD = evalSF(rods, density, fuel, newXe01, voidCoeff, type, pressure);
+        const g = (sfD - sf) * 100;
+        return `−${d}% → ${g >= 0 ? '+' : ''}${g.toFixed(2)}%`;
+      }).join(', ') + `</span>`;
+    }
+    html += `</li>`;
+  }
+
+  // 4. Steam Pressure (if applicable)
+  if (type !== 'Classic' && type !== 'RBMK' && Math.abs(pressure - 7100) > 1) {
+    const sf7100 = evalSF(rods, density, fuel, xenon01, voidCoeff, type, 7100);
+    const gainP = (sf7100 - sf) * 100;
+    html += `<li><b>4. Steam pressure:</b> Adjusting to 7100 kPa baseline gives <b>${gainP >= 0 ? '+' : ''}${gainP.toFixed(2)}%</b></li>`;
+  }
+
+  // 5. Core Cooling (-10°C)
+  if (temp > 30) {
+    const newTemp = temp - 10;
+    const newDensity = calcWaterDensity(newTemp);
+    const sfCool = evalSF(rods, newDensity, fuel, xenon01, voidCoeff, type, pressure);
+    const gainCool = (sfCool - sf) * 100;
+    html += `<li><b>5. Cool core by 10°C:</b> ${temp.toFixed(0)}°C → ${newTemp.toFixed(0)}°C gives <b>${gainCool >= 0 ? '+' : ''}${gainCool.toFixed(2)}%</b></li>`;
+  }
+
+  html += `</ul>`;
+  html += `<div style="color:var(--muted);margin-top:6px;">Tip: Combine levers — small changes from several levers can close the gap.</div>`;
+  html += `</div>`;
   return html;
 }
 
@@ -678,8 +862,176 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
 }
 
 // ══════════════════════════════════════════════
-// Result Rendering
+// Result Rendering (with Period Drift & Duration)
 // ══════════════════════════════════════════════
+function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
+  const n = history.length;
+  const idxs = [0, Math.floor(n/2), n-1];
+  const labels = ['Start', 'Middle', 'End'];
+
+  const periodLabel = (p) => {
+    if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
+    if (!isFinite(p)) return { text: 'INFINITE (critical)', cls: 'period-inf' };
+    if (p > 0) return { text: `+${p.toFixed(2)} s (POWER RISING)`, cls: 'period-pos' };
+    return { text: `${p.toFixed(2)} s (POWER FALLING)`, cls: 'period-neg' };
+  };
+
+  let html = `<div class="panel"><h2>Reactor Period Drift Analysis</h2>
+    ${handsOff ? '<div style="font-family:\'Consolas\',monospace;font-size:0.8rem;color:var(--purple);margin-bottom:8px;">Mode: HANDS-OFF (no operator input)</div>' : ''}
+    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
+
+  labels.forEach((lab, i) => {
+    const idx = idxs[i];
+    const p = periodAt(idx);
+    const pl = periodLabel(p);
+    const tMin = history[idx].t / 60;
+    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
+  });
+  html += `</div>`;
+
+  const signs = [];
+  for (let i = 0; i < n; i++) {
+    const p = periodAt(i);
+    if (isNaN(p)) signs.push('nan');
+    else if (!isFinite(p)) signs.push('inf');
+    else if (p > 0) signs.push('+');
+    else signs.push('-');
+  }
+  const changes = [];
+  for (let i = 1; i < n; i++) if (signs[i] !== signs[i-1]) changes.push({ i, from: signs[i-1], to: signs[i] });
+
+  html += `<div class="improvement">`;
+  if (changes.length === 0) {
+    html += `<h4>Period sign: STABLE (${signs[0]} the whole time)</h4>`;
+    if (signs[0] === '+') html += `<div>→ Power was RISING for the entire simulation.</div>`;
+    else if (signs[0] === '-') html += `<div>→ Power was FALLING for the entire simulation.</div>`;
+    else if (signs[0] === 'inf') html += `<div>→ Reactor was CRITICAL (stable) the entire time.</div>`;
+    else html += `<div>→ Period undefined the entire time.</div>`;
+  } else {
+    html += `<h4>Period sign changes: ${changes.length} detected</h4><ul>`;
+    changes.slice(0, 5).forEach(c => {
+      html += `<li>t = ${(history[c.i].t/60).toFixed(1)} game-min: <b>${c.from} → ${c.to}</b></li>`;
+    });
+    if (changes.length > 5) html += `<li>... and ${changes.length-5} more</li>`;
+    html += `</ul>`;
+  }
+  html += `</div>`;
+
+  const pStart = periodAt(0);
+  const pEnd = periodAt(n-1);
+  html += `<div class="improvement"><h4>Drift direction (start → end)</h4><ul>`;
+  if (!isFinite(pStart) || !isFinite(pEnd)) {
+    html += `<li>Involves infinite period — reactor crosses criticality.</li>`;
+  } else if (isNaN(pStart) || isNaN(pEnd)) {
+    html += `<li>Period undefined at one end — check SomeFactors.</li>`;
+  } else if (pStart > 0 && pEnd > 0) {
+    if (pEnd > pStart) {
+      html += `<li>Period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--green);">→ Drifting TOWARD critical (slowing).</li>`;
+    } else {
+      html += `<li>Period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--red);">→ Drifting AWAY from critical (faster).</li>`;
+    }
+  } else if (pStart < 0 && pEnd < 0) {
+    if (Math.abs(pEnd) > Math.abs(pStart)) {
+      html += `<li>Negative period LENGTHENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--red);">→ Power falling FASTER (away from critical).</li>`;
+    } else {
+      html += `<li>Negative period SHORTENING (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
+      html += `<li style="color:var(--green);">→ Power falling SLOWER (recovering).</li>`;
+    }
+  }
+  html += `</ul></div>`;
+
+  if (handsOff) {
+    html += `<div class="verdict`;
+    if (signs[0] === '-' || (signs[0] === '+' && pEnd < pStart)) html += ' warn';
+    if (signs[0] === 'inf' || (pStart !== pEnd && signs[0] !== signs[n-1])) html += ' ok';
+    html += `"><b>HANDS-OFF PERIOD VERDICT:</b><br>`;
+    if (signs[0] === '+' && signs[n-1] === '+') {
+      html += `If you do nothing: power KEEPS RISING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
+      if (pEnd < pStart) html += `⚠ Period is SHORTENING — power rises faster over time.`;
+      else html += `Period is lengthening — rise slows (approaching stable).`;
+    } else if (signs[0] === '-' && signs[n-1] === '-') {
+      html += `If you do nothing: power KEEPS FALLING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
+      if (Math.abs(pEnd) < Math.abs(pStart)) html += `Period is shortening (less negative) — fall slows (recovering).`;
+      else html += `⚠ Period is lengthening (more negative) — fall accelerates.`;
+    } else if (signs[0] === 'inf' || signs[n-1] === 'inf') {
+      html += `Period reaches INFINITE (critical) during the window. Reactor self-stabilizes at criticality.`;
+    } else if (signs[0] !== signs[n-1]) {
+      html += `Period FLIPS SIGN during the window. Reactor crosses criticality — power direction reverses.`;
+    } else {
+      html += `Period stays undefined — check SomeFactors values.`;
+    }
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+function renderDuration(history, sfAt, snap) {
+  const n = history.length;
+  const cats = [];
+  for (let i = 0; i < n; i++) cats.push(criticalityCategory(sfAt(i)).label);
+
+  const startCat = cats[0];
+  let changeIdx = null;
+  for (let i = 1; i < n; i++) if (cats[i] !== startCat) { changeIdx = i; break; }
+  const endCat = cats[n-1];
+  let finalStartIdx = n-1;
+  for (let i = n-1; i >= 0; i--) if (cats[i] !== endCat) { finalStartIdx = i+1; break; }
+
+  const totalMin = history[n-1].t / 60;
+
+  const xe0 = history[0].xenon;
+  const xeF = history[n-1].xenon;
+  let eqTimeMin = 0;
+  if (Math.abs(xeF - xe0) > 1e-6) {
+    const target = xe0 + 0.95 * (xeF - xe0);
+    let eqIdx = n-1;
+    for (let i = 0; i < n; i++) {
+      const xe = history[i].xenon;
+      if ((xeF > xe0 && xe >= target) || (xeF < xe0 && xe <= target)) { eqIdx = i; break; }
+    }
+    eqTimeMin = history[eqIdx].t / 60;
+  }
+
+  let html = `<div class="panel"><h2>Duration Analysis</h2>
+    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
+  html += `<div class="period-line"><span class="time">Current state</span><span class="period">${startCat}</span></div>`;
+  if (changeIdx === null) {
+    html += `<div class="period-line"><span class="time">Duration</span><span class="period">ENTIRE simulation (${totalMin.toFixed(1)} game-min)</span></div>`;
+  } else {
+    const durMin = history[changeIdx].t / 60;
+    html += `<div class="period-line"><span class="time">Changes to ${cats[changeIdx]} at</span><span class="period">t = ${durMin.toFixed(1)} game-min (${gameMinToRealSec(durMin).toFixed(1)} real-sec)</span></div>`;
+  }
+  const finalDur = totalMin - history[finalStartIdx].t / 60;
+  html += `<div class="period-line"><span class="time">Final state (${endCat}) holds</span><span class="period">${finalDur.toFixed(1)} game-min (${gameMinToRealSec(finalDur).toFixed(1)} real-sec)</span></div>`;
+  html += `<div class="period-line"><span class="time">Xenon equilibrium (95%) reached at</span><span class="period">t = ${eqTimeMin.toFixed(1)} game-min</span></div>`;
+  html += `</div>`;
+
+  html += `<div style="margin-top:14px;">
+    <div class="timeline-row header"><div>Category</div><div>From</div><div>To</div><div>Duration</div></div>`;
+  let segStart = 0;
+  for (let i = 1; i <= n; i++) {
+    if (i === n || cats[i] !== cats[segStart]) {
+      const segEnd = i - 1;
+      const tFrom = history[segStart].t / 60;
+      const tTo = history[segEnd].t / 60;
+      html += `<div class="timeline-row">
+        <div class="cat">${cats[segStart]}</div>
+        <div>${tFrom.toFixed(1)}</div>
+        <div>${tTo.toFixed(1)}</div>
+        <div>${(tTo - tFrom).toFixed(1)}</div>
+      </div>`;
+      segStart = i;
+    }
+  }
+  html += `</div></div>`;
+  return html;
+}
+
 function renderDynamicUI(totalMins, handsOff) {
   const container = document.getElementById('transientResults');
   container.innerHTML = `
@@ -719,6 +1071,9 @@ function renderDynamicUI(totalMins, handsOff) {
 }
 
 function renderStaticResults(history, snap, minutes, handsOff) {
+  const sfAt = (i) => history[i].sf;
+  const periodAt = (i) => reactorPeriod(history[i].sf);
+
   const container = document.getElementById('transientResults');
   let html = '';
 
@@ -787,6 +1142,9 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     </table>
     <div class="status ${finalCat.cls}">Final: ${finalCat.sym} ${finalCat.label}</div>
   </div>`;
+
+  html += renderPeriodDrift(history, sfAt, periodAt, handsOff);
+  html += renderDuration(history, sfAt, snap);
 
   html += `<div class="panel" style="text-align: center;">
     <button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset Calculator & Start Over</button>
