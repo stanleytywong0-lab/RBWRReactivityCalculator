@@ -100,31 +100,30 @@
   </div>
 
   <!-- ═══════ AUTO INPUT (LIVE) SECTION ═══════ -->
-  <div id="autoInputSection" style="display: none;">
-    <div class="panel" style="border: 1px solid var(--accent); background: rgba(77,166,255,0.05);">
-      <h3 style="color: var(--accent); margin-bottom: 12px;">📡 Live Server Sync</h3>
-      
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
-        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer;">📡 Fetch Server List</button>
-        <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 8px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
-          <option value="">-- Select a Server --</option>
-        </select>
-      </div>
-      
-      <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 12px;">
-        <label style="font-size: 0.85rem; color: var(--muted);">Load Unit:</label>
-        <label style="cursor: pointer; font-size: 0.85rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
-        <label style="cursor: pointer; font-size: 0.85rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
-        <button onclick="loadSelectedServer()" style="padding: 8px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer;">⚡ Load & Calculate</button>
-      </div>
-      
-      <div id="serverStatus" style="font-size: 0.85rem; color: var(--muted);"></div>
+  <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
+    <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
+    
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
+      <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
+      <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
+        <option value="">-- Select a Server --</option>
+      </select>
     </div>
     
+    <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+      <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
+      <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
+      <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
+      <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
+    </div>
+    
+    <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px;"></div>
+    
     <div style="margin-top: 16px; text-align: center;">
-      <button onclick="switchInputMode('manual')" class="secondary">← Back to Manual Input</button>
+      <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
     </div>
   </div>
+</div>
 
   <!-- Snapshot Results -->
   <div class="panel results" id="snapshotPanel">
