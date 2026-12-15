@@ -37,14 +37,34 @@ function normalizePressure(kPa) {
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
-function getVal(id) { return parseFloat(document.getElementById(id).value); }
+function getVal(id) {
+  const el = document.getElementById(id);
+  return el ? parseFloat(el.value) : NaN;
+}
 
+// Safe DOM helpers to prevent null errors
+function setHTML(id, html) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = html;
+}
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+function setStyle(id, prop, val) {
+  const el = document.getElementById(id);
+  if (el) el.style[prop] = val;
+}
 function showError(msg) {
   const el = document.getElementById('errorMsg');
+  if (!el) return;
   el.textContent = msg;
   el.classList.add('visible');
 }
-function hideError() { document.getElementById('errorMsg').classList.remove('visible'); }
+function hideError() {
+  const el = document.getElementById('errorMsg');
+  if (el) el.classList.remove('visible');
+}
 
 function validateRange(value, min, max, name) {
   if (isNaN(value)) return `${name} is empty. Please enter a number.`;
@@ -56,16 +76,20 @@ function validateRange(value, min, max, name) {
 // Reactor Type Change: Hide Steam Pressure in Classic
 // ══════════════════════════════════════════════
 function onReactorTypeChange() {
-  const type = document.getElementById('reactorType').value;
+  const typeEl = document.getElementById('reactorType');
+  if (!typeEl) return;
+  const type = typeEl.value;
   const natEl = document.getElementById('natCircOut');
   const recircWarn = document.getElementById('rmkRecircWarning');
 
-  if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
-  else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
-  else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
-  else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
+  if (natEl) {
+    if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
+    else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
+    else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
+    else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
+  }
 
-  recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
+  if (recircWarn) recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
 
   const pressureField = document.getElementById('pressureField');
   if (pressureField) {
@@ -101,8 +125,6 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure
 
   const calibration = MODE_CONSTANTS[type] !== undefined ? MODE_CONSTANTS[type] : MODE_CONSTANTS.Classic;
 
-  // Steam pressure effect only for non-Classic, non-RBMK modes.
-  // At 7100 kPa baseline, pressureTerm = 1.0 (neutral).
   let pressureTerm = 1.0;
   if (type !== 'Classic' && type !== 'RBMK') {
     const pEff = PRESSURE_EFF[type] !== undefined ? PRESSURE_EFF[type] : 0.0;
@@ -141,34 +163,36 @@ function criticalityCategory(sf) {
 // Input Previews
 // ══════════════════════════════════════════════
 function updatePreviews() {
+  const typeEl = document.getElementById('reactorType');
+  if (!typeEl) return;
+  const type = typeEl.value;
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
   const pressure = getVal('pressure');
-  const type = document.getElementById('reactorType').value;
   const vp = VOID_PARAMS[type] || VOID_PARAMS.Classic;
 
   if (!isNaN(aprm)) {
     const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - vp.voidSlope * (aprm/100);
-    document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
+    setText('baseVoidOut', `Base Void Coeff: ${baseVoid.toFixed(4)}`);
 
     if (!isNaN(recirc)) {
       const vc = calcVoidCoeff(aprm, recirc, type);
-      document.getElementById('voidOut').textContent = `Void Coeff: ${vc.toFixed(4)}`;
+      setText('voidOut', `Void Coeff: ${vc.toFixed(4)}`);
     }
   } else {
-    document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
+    setText('baseVoidOut', 'Base Void Coeff: —');
   }
 
   if (!isNaN(temp)) {
     const d = calcWaterDensity(temp);
-    document.getElementById('densityOut').textContent = `Water Density: ${d.toFixed(1)} kg/m³`;
+    setText('densityOut', `Water Density: ${d.toFixed(1)} kg/m³`);
   } else {
-    document.getElementById('densityOut').textContent = 'Water Density: —';
+    setText('densityOut', 'Water Density: —');
   }
 
-  if (document.getElementById('pressureOut')) {
-    const pOut = document.getElementById('pressureOut');
+  const pOut = document.getElementById('pressureOut');
+  if (pOut) {
     if (type === 'Classic') {
       pOut.textContent = 'Not used in Classic mode';
     } else if (isNaN(pressure)) {
@@ -188,64 +212,74 @@ function updatePreviews() {
 });
 
 function updateRealTimePreview() {
-  const unit = document.getElementById('timeUnit').value;
+  const unitEl = document.getElementById('timeUnit');
+  if (!unitEl) return;
+  const unit = unitEl.value;
   const label = document.getElementById('durLabel');
   const mins = getVal('minutes');
 
   if (unit === 'real') {
-    label.textContent = '(real-min)';
+    if (label) label.textContent = '(real-min)';
     if (!isNaN(mins) && mins > 0) {
       const gameMins = realSecToGameMin(mins * 60);
-      document.getElementById('realTimeOut').textContent = `≈ ${gameMins.toFixed(1)} game-min simulated`;
+      setText('realTimeOut', `≈ ${gameMins.toFixed(1)} game-min simulated`);
     } else {
-      document.getElementById('realTimeOut').textContent = '≈ — game-min';
+      setText('realTimeOut', '≈ — game-min');
     }
   } else {
-    label.textContent = '(game-min)';
+    if (label) label.textContent = '(game-min)';
     if (!isNaN(mins) && mins > 0) {
       const rs = gameMinToRealSec(mins);
-      document.getElementById('realTimeOut').textContent = `≈ ${rs.toFixed(1)} real-sec (${(rs/60).toFixed(2)} real-min)`;
+      setText('realTimeOut', `≈ ${rs.toFixed(1)} real-sec (${(rs/60).toFixed(2)} real-min)`);
     } else {
-      document.getElementById('realTimeOut').textContent = '≈ — real-sec';
+      setText('realTimeOut', '≈ — real-sec');
     }
   }
 }
-document.getElementById('minutes').addEventListener('input', updateRealTimePreview);
+const minutesEl = document.getElementById('minutes');
+if (minutesEl) minutesEl.addEventListener('input', updateRealTimePreview);
 
 // ══════════════════════════════════════════════
 // Reset & Save System
 // ══════════════════════════════════════════════
 function clearInputs() {
   ['aprm', 'recirc', 'temp', 'rods', 'fuel', 'xenon'].forEach(id => {
-    document.getElementById(id).value = '';
+    const el = document.getElementById(id);
+    if (el) el.value = '';
   });
-  document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
-  document.getElementById('voidOut').textContent = 'Void Coeff: —';
-  document.getElementById('densityOut').textContent = 'Water Density: —';
+  setText('baseVoidOut', 'Base Void Coeff: —');
+  setText('voidOut', 'Void Coeff: —');
+  setText('densityOut', 'Water Density: —');
   hideError();
 }
 
 function resetAll() {
   clearInputs();
-  document.getElementById('snapshotPanel').classList.remove('visible');
-  document.getElementById('transientPanel').classList.remove('visible');
-  document.getElementById('transientResults').classList.remove('visible');
-  document.getElementById('transientResults').innerHTML = '';
-  document.getElementById('saveBanner').style.display = 'none';
+  const sp = document.getElementById('snapshotPanel');
+  if (sp) sp.classList.remove('visible');
+  const tp = document.getElementById('transientPanel');
+  if (tp) tp.classList.remove('visible');
+  const tr = document.getElementById('transientResults');
+  if (tr) {
+    tr.classList.remove('visible');
+    tr.innerHTML = '';
+  }
+  const sb = document.getElementById('saveBanner');
+  if (sb) sb.style.display = 'none';
 
   if (window.liveInterval) clearInterval(window.liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
 
-  document.getElementById('reactorType').value = 'Classic';
+  const rt = document.getElementById('reactorType');
+  if (rt) rt.value = 'Classic';
   onReactorTypeChange();
-  document.getElementById('aprm').value = '57.69';
-  document.getElementById('recirc').value = '37';
-  document.getElementById('temp').value = '287';
-  document.getElementById('pressure').value = '7100';
-  document.getElementById('rods').value = '72.03';
-  document.getElementById('fuel').value = '69.13';
-  document.getElementById('xenon').value = '14.6';
+
+  const defaults = { aprm: '57.69', recirc: '37', temp: '287', pressure: '7100', rods: '72.03', fuel: '69.13', xenon: '14.6' };
+  Object.keys(defaults).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = defaults[id];
+  });
 
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -267,8 +301,8 @@ function saveResult() {
     }
   };
   localStorage.setItem('rbwr_save', JSON.stringify(saveData));
-  document.getElementById('saveBanner').style.display = 'block';
-  document.getElementById('saveDateText').textContent = `Saved on: ${saveData.timestamp}`;
+  setStyle('saveBanner', 'display', 'block');
+  setText('saveDateText', `Saved on: ${saveData.timestamp}`);
   alert('Calculation saved to your browser!');
 }
 
@@ -276,32 +310,34 @@ function loadSave() {
   const saved = localStorage.getItem('rbwr_save');
   if (!saved) return;
   const data = JSON.parse(saved);
-  if (data.inputs.type) document.getElementById('reactorType').value = data.inputs.type;
-  document.getElementById('aprm').value = data.inputs.aprm;
-  document.getElementById('recirc').value = data.inputs.recirc;
-  document.getElementById('temp').value = data.inputs.temp;
-  if (data.inputs.pressure) document.getElementById('pressure').value = data.inputs.pressure;
-  document.getElementById('rods').value = data.inputs.rods;
-  document.getElementById('fuel').value = data.inputs.fuel;
-  document.getElementById('xenon').value = data.inputs.xenon;
-
+  if (data.inputs.type) {
+    const rt = document.getElementById('reactorType');
+    if (rt) rt.value = data.inputs.type;
+  }
+  const fields = ['aprm', 'recirc', 'temp', 'pressure', 'rods', 'fuel', 'xenon'];
+  fields.forEach(f => {
+    if (data.inputs[f] !== undefined) {
+      const el = document.getElementById(f);
+      if (el) el.value = data.inputs[f];
+    }
+  });
   onReactorTypeChange();
   updatePreviews();
   calculateSnapshot();
-  document.getElementById('saveBanner').style.display = 'none';
+  setStyle('saveBanner', 'display', 'none');
 }
 
 function deleteSave() {
   localStorage.removeItem('rbwr_save');
-  document.getElementById('saveBanner').style.display = 'none';
+  setStyle('saveBanner', 'display', 'none');
 }
 
 function checkSaveOnLoad() {
   const saved = localStorage.getItem('rbwr_save');
   if (saved) {
     const data = JSON.parse(saved);
-    document.getElementById('saveBanner').style.display = 'block';
-    document.getElementById('saveDateText').textContent = `Saved on: ${data.timestamp}`;
+    setStyle('saveBanner', 'display', 'block');
+    setText('saveDateText', `Saved on: ${data.timestamp}`);
   }
 }
 
@@ -312,7 +348,9 @@ let SNAPSHOT = {};
 
 function calculateSnapshot() {
   hideError();
-  const type = document.getElementById('reactorType').value;
+  const typeEl = document.getElementById('reactorType');
+  if (!typeEl) return;
+  const type = typeEl.value;
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
@@ -351,93 +389,114 @@ function calculateSnapshot() {
   const rmkRodWarn = document.getElementById('rmkRodWarning');
   const rmkChecklist = document.getElementById('rmkChecklist');
 
-  warnEl.style.display = 'block';
-  if (type === 'Stable') {
-    warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
-    warnEl.style.background = 'rgba(62,207,142,0.15)';
-    warnEl.style.color = 'var(--green)';
-    warnEl.style.border = '1px solid var(--green)';
-    rmkRodWarn.style.display = 'none';
-    rmkChecklist.style.display = 'none';
-  } else if (type === 'Classic') {
-    warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
-    warnEl.style.background = 'rgba(77,166,255,0.15)';
-    warnEl.style.color = 'var(--accent)';
-    warnEl.style.border = '1px solid var(--accent)';
-    rmkRodWarn.style.display = 'none';
-    rmkChecklist.style.display = 'none';
-  } else if (type === 'Self-Circulating') {
-    warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
-    warnEl.style.background = 'rgba(240,180,41,0.15)';
-    warnEl.style.color = 'var(--yellow)';
-    warnEl.style.border = '1px solid var(--yellow)';
-    rmkRodWarn.style.display = 'none';
-    rmkChecklist.style.display = 'none';
-  } else if (type === 'RBMK') {
-    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
-    warnEl.style.background = 'rgba(231,76,60,0.15)';
-    warnEl.style.color = 'var(--red)';
-    warnEl.style.border = '1px solid var(--red)';
-    rmkChecklist.style.display = 'block';
-    rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
+  if (warnEl) {
+    warnEl.style.display = 'block';
+    if (type === 'Stable') {
+      warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
+      warnEl.style.background = 'rgba(62,207,142,0.15)';
+      warnEl.style.color = 'var(--green)';
+      warnEl.style.border = '1px solid var(--green)';
+      if (rmkRodWarn) rmkRodWarn.style.display = 'none';
+      if (rmkChecklist) rmkChecklist.style.display = 'none';
+    } else if (type === 'Classic') {
+      warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
+      warnEl.style.background = 'rgba(77,166,255,0.15)';
+      warnEl.style.color = 'var(--accent)';
+      warnEl.style.border = '1px solid var(--accent)';
+      if (rmkRodWarn) rmkRodWarn.style.display = 'none';
+      if (rmkChecklist) rmkChecklist.style.display = 'none';
+    } else if (type === 'Self-Circulating') {
+      warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
+      warnEl.style.background = 'rgba(240,180,41,0.15)';
+      warnEl.style.color = 'var(--yellow)';
+      warnEl.style.border = '1px solid var(--yellow)';
+      if (rmkRodWarn) rmkRodWarn.style.display = 'none';
+      if (rmkChecklist) rmkChecklist.style.display = 'none';
+    } else if (type === 'RBMK') {
+      warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
+      warnEl.style.background = 'rgba(231,76,60,0.15)';
+      warnEl.style.color = 'var(--red)';
+      warnEl.style.border = '1px solid var(--red)';
+      if (rmkChecklist) rmkChecklist.style.display = 'block';
+      if (rmkRodWarn) rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
+    }
   }
 
-  document.getElementById('factorTable').innerHTML = `
+  setHTML('factorTable', `
     <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(2)}×0.8/100 = ${(0.2 + rods*0.8/100).toFixed(4)}</td></tr>
     <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${(density/1000).toFixed(4)}</td></tr>
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${(fuel/100).toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${(1 - xenon01).toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (${type})</td></tr>
     <tr><td>Calibration</td><td>× ${MODE_CONSTANTS[type]}</td></tr>
-  `;
+  `);
 
-  document.getElementById('sfValue').textContent = (sf * 100).toFixed(1) + '%';
-  document.getElementById('sfValue').style.color = cat.cls === 'critical' ? 'var(--green)'
-    : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+  const sfValEl = document.getElementById('sfValue');
+  if (sfValEl) {
+    sfValEl.textContent = (sf * 100).toFixed(1) + '%';
+    sfValEl.style.color = cat.cls === 'critical' ? 'var(--green)'
+      : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+  }
 
   const badge = document.getElementById('statusBadge');
-  badge.className = 'status ' + cat.cls;
-  badge.textContent = `${cat.sym}  ${cat.label}`;
+  if (badge) {
+    badge.className = 'status ' + cat.cls;
+    badge.textContent = `${cat.sym}  ${cat.label}`;
+  }
 
   const pEl = document.getElementById('periodInfo');
-  if (isFinite(period) && !isNaN(period)) {
-    const dir = period > 0 ? 'doubling' : 'halving';
-    pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold
-      (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
-  } else if (period === Infinity) {
-    pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
-  } else {
-    pEl.textContent = '';
-  }
-
-  const rEl = document.getElementById('rateInfo');
-  if (isFinite(rate)) {
-    const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-    rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(3)}% / sec</b></span>`;
-  } else {
-    rEl.textContent = '';
-  }
-
-  const rl = realLifeEstimate(sf);
-  const rlEl = document.getElementById('realLifeInfo');
-  if (rl) {
-    if (rl.dir === 'stable') {
-      rlEl.textContent = 'Real-life (physics): power is stable.';
+  if (pEl) {
+    if (isFinite(period) && !isNaN(period)) {
+      const dir = period > 0 ? 'doubling' : 'halving';
+      pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold
+        (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
+    } else if (period === Infinity) {
+      pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
     } else {
-      rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
+      pEl.textContent = '';
     }
   }
 
-  // Snapshot Hands-Off Projection (30 game-min)
-  const handsOffHist = projectHandsOff(SNAPSHOT, 30);
-  document.getElementById('snapshotHandsOff').innerHTML =
-    buildHandsOffSummaryHTML(handsOffHist, SNAPSHOT, 30);
+  const rEl = document.getElementById('rateInfo');
+  if (rEl) {
+    if (isFinite(rate)) {
+      const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(3)}% / sec</b></span>`;
+    } else {
+      rEl.textContent = '';
+    }
+  }
 
-  document.getElementById('snapshotImprovements').innerHTML =
-    buildImprovementsHTML(SNAPSHOT);
+  const rlEl = document.getElementById('realLifeInfo');
+  if (rlEl) {
+    const rl = realLifeEstimate(sf);
+    if (rl) {
+      if (rl.dir === 'stable') {
+        rlEl.textContent = 'Real-life (physics): power is stable.';
+      } else {
+        rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
+      }
+    }
+  }
 
-  document.getElementById('snapshotPanel').classList.add('visible');
-  document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
+  // RESTORED: Hands-Off Projection (30 game-min)
+  const handsOffEl = document.getElementById('snapshotHandsOff');
+  if (handsOffEl) {
+    const handsOffHist = projectHandsOff(SNAPSHOT, 30);
+    handsOffEl.innerHTML = buildHandsOffSummaryHTML(handsOffHist, SNAPSHOT, 30);
+  }
+
+  // RESTORED: Quantitative Improvement Methods
+  const improvementsEl = document.getElementById('snapshotImprovements');
+  if (improvementsEl) {
+    improvementsEl.innerHTML = buildImprovementsHTML(SNAPSHOT);
+  }
+
+  const sp = document.getElementById('snapshotPanel');
+  if (sp) {
+    sp.classList.add('visible');
+    sp.scrollIntoView({ behavior: 'smooth' });
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -447,7 +506,8 @@ function projectHandsOff(snap, gameMinutes) {
   const nSteps = Math.max(1, Math.floor(gameMinutes * 60));
   const powers = [];
   for (let i = 0; i < nSteps; i++) powers.push(snap.aprm / 100.0);
-  return simulate1D(snap.xenon01, snap.xenon01, powers, snap.type, snap.recirc, snap.rods, snap.density, snap.fuel, snap.pressure);
+  // Fixed: start iodine at 0 (not snap.xenon01)
+  return simulate1D(0, snap.xenon01, powers, snap.type, snap.recirc, snap.rods, snap.density, snap.fuel, snap.pressure);
 }
 
 function buildHandsOffSummaryHTML(history, snap, minutes) {
@@ -457,7 +517,6 @@ function buildHandsOffSummaryHTML(history, snap, minutes) {
   const labels = ['Start', 'Middle', 'End'];
 
   const periodAt = (i) => reactorPeriod(history[i].sf);
-  const sfAt = (i) => history[i].sf;
 
   const periodLabel = (p) => {
     if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
@@ -472,7 +531,8 @@ function buildHandsOffSummaryHTML(history, snap, minutes) {
     const p = periodAt(idx);
     const pl = periodLabel(p);
     const tMin = history[idx].t / 60;
-    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
+    const sfPct = (history[idx].sf * 100).toFixed(2);
+    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m) · SF ${sfPct}%</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
   });
 
   const signs = [];
@@ -500,6 +560,8 @@ function buildHandsOffSummaryHTML(history, snap, minutes) {
 
   const pStart = periodAt(0);
   const pEnd = periodAt(n-1);
+  const sfStart = history[0].sf;
+  const sfEnd = history[n-1].sf;
 
   html += `<ul style="margin-top:8px;">`;
   if (!isFinite(pStart) || !isFinite(pEnd)) {
@@ -526,7 +588,8 @@ function buildHandsOffSummaryHTML(history, snap, minutes) {
   html += `</ul>`;
 
   // Verdict
-  html += `<div class="verdict ${pEnd < pStart && pStart < 0 ? 'ok' : 'warn'}" style="margin-top:8px;"><b>HANDS-OFF VERDICT:</b><br>`;
+  const verdictClass = (sfEnd < sfStart && sfEnd < 1) ? 'warn' : (Math.abs(sfEnd - 1) < 0.02 ? 'ok' : 'warn');
+  html += `<div class="verdict ${verdictClass}" style="margin-top:8px;"><b>HANDS-OFF VERDICT:</b><br>`;
   if (signs[0] === '+' && signs[n-1] === '+') {
     html += `If you do nothing: power KEEPS RISING. Period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.<br>`;
     if (pEnd < pStart) html += `⚠ Period is SHORTENING — power rises faster over time.`;
@@ -658,16 +721,21 @@ function buildImprovementsHTML(snap) {
 // Transient Logic (1D Iodine/Xenon loop)
 // ══════════════════════════════════════════════
 function showTransientPanel() {
-  document.getElementById('transientPanel').classList.add('visible');
-  document.getElementById('transientPanel').scrollIntoView({ behavior: 'smooth' });
+  const tp = document.getElementById('transientPanel');
+  if (tp) {
+    tp.classList.add('visible');
+    tp.scrollIntoView({ behavior: 'smooth' });
+  }
 }
 function hideTransientPanel() {
-  document.getElementById('transientPanel').classList.remove('visible');
+  const tp = document.getElementById('transientPanel');
+  if (tp) tp.classList.remove('visible');
 }
 
 document.querySelectorAll('input[name="behavior"]').forEach(r => {
   r.addEventListener('change', (e) => {
-    document.getElementById('schedulePanel').style.display = e.target.value === 'intervene' ? 'block' : 'none';
+    const sp = document.getElementById('schedulePanel');
+    if (sp) sp.style.display = e.target.value === 'intervene' ? 'block' : 'none';
     if (e.target.value === 'intervene' && document.querySelectorAll('.schedule-row').length === 0) {
       addScheduleRow();
     }
@@ -675,9 +743,11 @@ document.querySelectorAll('input[name="behavior"]').forEach(r => {
 });
 
 function addScheduleRow() {
-  const unit = document.getElementById('timeUnit').value;
-  const placeholderText = unit === 'real' ? 'real-min' : 'game-min';
   const container = document.getElementById('scheduleRows');
+  if (!container) return;
+  const unitEl = document.getElementById('timeUnit');
+  const unit = unitEl ? unitEl.value : 'game';
+  const placeholderText = unit === 'real' ? 'real-min' : 'game-min';
   const row = document.createElement('div');
   row.className = 'schedule-row';
   row.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;align-items:center;';
@@ -725,15 +795,18 @@ function runTransient() {
 
   const iodinePct = getVal('iodine');
   const inputMins = getVal('minutes');
-  const unit = document.getElementById('timeUnit').value;
+  const unitEl = document.getElementById('timeUnit');
+  const unit = unitEl ? unitEl.value : 'game';
   let gameMins = unit === 'real' ? realSecToGameMin(inputMins * 60) : inputMins;
 
   const errs = [validateRange(iodinePct, 0, 100, 'Iodine'), validateRange(gameMins, 0.1, 6000, 'Duration')].filter(e => e !== null);
   if (errs.length) { showError(errs[0]); return; }
 
-  const behavior = document.querySelector('input[name="behavior"]:checked').value;
+  const behaviorEl = document.querySelector('input[name="behavior"]:checked');
+  const behavior = behaviorEl ? behaviorEl.value : 'handsoff';
   const handsOff = behavior === 'handsoff';
-  const simMode = document.querySelector('input[name="simMode"]:checked').value;
+  const simModeEl = document.querySelector('input[name="simMode"]:checked');
+  const simMode = simModeEl ? simModeEl.value : 'static';
 
   let powers = [];
   if (handsOff) {
@@ -764,9 +837,11 @@ function runTransient() {
   if (simMode === 'static') {
     const history = simulate1D(iodine01, SNAPSHOT.xenon01, powers, SNAPSHOT.type, SNAPSHOT.recirc, SNAPSHOT.rods, SNAPSHOT.density, SNAPSHOT.fuel, SNAPSHOT.pressure);
     renderStaticResults(history, SNAPSHOT, gameMins, handsOff);
-    document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
+    const tr = document.getElementById('transientResults');
+    if (tr) tr.scrollIntoView({ behavior: 'smooth' });
   } else {
-    const speed = parseFloat(document.querySelector('input[name="simSpeed"]:checked').value);
+    const speedEl = document.querySelector('input[name="simSpeed"]:checked');
+    const speed = speedEl ? parseFloat(speedEl.value) : 1;
     renderDynamicUI(gameMins, handsOff);
     startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, gameMins, speed, handsOff);
   }
@@ -778,9 +853,14 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
   let xenon = xenon0;
 
   const labels = [], iodineData = [], xenonData = [], periodData = [];
-  const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
-  const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
-  const ctxPeriod = document.getElementById('liveChartPeriod').getContext('2d');
+  const ci = document.getElementById('liveChartIodine');
+  const cx = document.getElementById('liveChartXenon');
+  const cp = document.getElementById('liveChartPeriod');
+  if (!ci || !cx || !cp) return;
+
+  const ctxIodine = ci.getContext('2d');
+  const ctxXenon = cx.getContext('2d');
+  const ctxPeriod = cp.getContext('2d');
 
   const getChartOptions = (yLabel) => ({
     responsive: true, maintainAspectRatio: false, animation: false,
@@ -804,7 +884,7 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
   liveInterval = setInterval(() => {
     if (step >= powers.length) {
       clearInterval(liveInterval);
-      document.getElementById('liveClock').textContent = "COMPLETE";
+      setText('liveClock', "COMPLETE");
       return;
     }
 
@@ -840,21 +920,21 @@ function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, h
 
     const per = reactorPeriod(curSf);
     const curPowerPct = (step < powers.length ? powers[step] : powers[powers.length - 1]) * 100;
-    const rate = curPowerPct / per;
+    const rate = (isFinite(per) && per !== 0) ? curPowerPct / per : 0;
 
-    document.getElementById('liveClock').textContent =
-      `${(step/60).toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
-
-    document.getElementById('liveAPRM').textContent = curPowerPct.toFixed(1) + '%';
-    document.getElementById('livePeriod').textContent = isFinite(per) ? per.toFixed(1) + 's' : '∞';
+    setText('liveClock', `${(step/60).toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`);
+    setText('liveAPRM', curPowerPct.toFixed(1) + '%');
+    setText('livePeriod', isFinite(per) ? per.toFixed(1) + 's' : '∞');
 
     const rateEl = document.getElementById('liveRate');
-    if (isFinite(rate)) {
-      rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(3) + '%/s';
-      rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-    } else {
-      rateEl.textContent = '0.000%/s';
-      rateEl.style.color = 'var(--muted)';
+    if (rateEl) {
+      if (isFinite(rate)) {
+        rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(3) + '%/s';
+        rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      } else {
+        rateEl.textContent = '0.000%/s';
+        rateEl.style.color = 'var(--muted)';
+      }
     }
 
     chartI.update(); chartX.update(); chartP.update();
@@ -1034,6 +1114,7 @@ function renderDuration(history, sfAt, snap) {
 
 function renderDynamicUI(totalMins, handsOff) {
   const container = document.getElementById('transientResults');
+  if (!container) return;
   container.innerHTML = `
     <div class="panel" style="border-color: var(--accent);">
       <h2>Live Dynamic Simulation</h2>
@@ -1067,7 +1148,7 @@ function renderDynamicUI(totalMins, handsOff) {
     </div>
   `;
   container.classList.add('visible');
-  document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
+  container.scrollIntoView({ behavior: 'smooth' });
 }
 
 function renderStaticResults(history, snap, minutes, handsOff) {
@@ -1075,6 +1156,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const periodAt = (i) => reactorPeriod(history[i].sf);
 
   const container = document.getElementById('transientResults');
+  if (!container) return;
   let html = '';
 
   html += `<div class="panel">
@@ -1172,21 +1254,25 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     }
   });
 
-  activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), {
+  const ci = document.getElementById('chartIodine');
+  const cx = document.getElementById('chartXenon');
+  const cp = document.getElementById('chartPeriod');
+  if (ci) activeCharts.push(new Chart(ci.getContext('2d'), {
     type: 'line', data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', borderWidth: 2, fill: true, backgroundColor: 'rgba(167,139,250,0.1)', pointRadius: 0 }] }, options: getChartOptions('Iodine (%)')
   }));
-  activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), {
+  if (cx) activeCharts.push(new Chart(cx.getContext('2d'), {
     type: 'line', data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', borderWidth: 2, fill: true, backgroundColor: 'rgba(62,207,142,0.1)', pointRadius: 0 }] }, options: getChartOptions('Xenon (%)')
   }));
-  activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), {
+  if (cp) activeCharts.push(new Chart(cp.getContext('2d'), {
     type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', borderWidth: 2, fill: true, backgroundColor: 'rgba(240,180,41,0.1)', pointRadius: 0 }] }, options: getChartOptions('Period (s)')
   }));
 }
 
 function onTimeUnitChange() {
-  const unit = document.getElementById('timeUnit').value;
-  document.getElementById('scheduleLabel').textContent =
-    `Power Schedule (${unit === 'real' ? 'real-min' : 'game-min'} @ APRM %)`;
+  const unitEl = document.getElementById('timeUnit');
+  if (!unitEl) return;
+  const unit = unitEl.value;
+  setText('scheduleLabel', `Power Schedule (${unit === 'real' ? 'real-min' : 'game-min'} @ APRM %)`);
   document.querySelectorAll('.schedule-row input[type="number"]').forEach((input, index) => {
     if (index % 2 === 0) input.placeholder = unit === 'real' ? 'real-min' : 'game-min';
   });
@@ -1194,8 +1280,10 @@ function onTimeUnitChange() {
 }
 
 function toggleSimMode() {
-  const mode = document.querySelector('input[name="simMode"]:checked').value;
-  document.getElementById('speedPanel').style.display = mode === 'dynamic' ? 'block' : 'none';
+  const modeEl = document.querySelector('input[name="simMode"]:checked');
+  const mode = modeEl ? modeEl.value : 'static';
+  const sp = document.getElementById('speedPanel');
+  if (sp) sp.style.display = mode === 'dynamic' ? 'block' : 'none';
 }
 
 // Init
