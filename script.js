@@ -1,14 +1,14 @@
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;
 const GAME_SCALING = 0.00025;
 
-// LIVE GAME CALIBRATION MULTIPLIERS
-// The game uses different tuned constants for each reactor mode.
-// If you find the exact multiplier for Stable or RBMK later, just change the numbers here.
+// ══════════════════════════════════════════════
+// 1D Reactor Mode Constants
+// ══════════════════════════════════════════════
 const MODE_CONSTANTS = {
-  'Stable': 1.25,
-  'Classic': 1.406,
-  'Self-Circulating': 2.05,
-  'RBMK': 1.0
+  'Stable':           { calibration: 1.165, voidSlope: 0.4, voidEff: 1.2, pressureEff: -0.15 },
+  'Classic':          { calibration: 1.165, voidSlope: 0.3, voidEff: 1.0, pressureEff:  0.0  },
+  'Self-Circulating': { calibration: 1.165, voidSlope: 0.2, voidEff: 0.8, pressureEff: -0.25 },
+  'RBMK':             { calibration: 1.165, voidSlope: 0.3, voidEff: 0.0, pressureEff:  0.0  }
 };
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
@@ -29,7 +29,7 @@ function validateRange(value, min, max, name) {
 }
 
 // ══════════════════════════════════════════════
-// Reactor Type Physics
+// Reactor Type Change: Hide Steam Pressure in Classic
 // ══════════════════════════════════════════════
 function onReactorTypeChange() {
   const type = document.getElementById('reactorType').value;
@@ -42,50 +42,121 @@ function onReactorTypeChange() {
   else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
 
   recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
+
+  // Hide Steam Pressure field in Classic mode (forced circulation dominant)
+  const pressureField = document.getElementById('pressureField');
+  if (pressureField) {
+    pressureField.style.display = (type === 'Classic') ? 'none' : 'flex';
+  }
+}
+
+// ══════════════════════════════════════════════
+// 1D Physics
+// ══════════════════════════════════════════════
+function calcWaterDensity(t) {
+  return -0.000004467711 * t**3 - 0.000560288485 * t**2 - 0.429148844451 * t + 1010.035413387815;
 }
 
 function calcVoidCoeff(aprmPct, recircPct, type) {
-  const aprm_frac = aprmPct / 100.0;
-  const recirc_frac = recircPct / 100.0;
-  let base_void = 1.0;
+  const aprmFrac = aprmPct / 100.0;
+  const recircFrac = recircPct / 100.0;
+  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
 
-  if (type === 'Stable') {
-    base_void = 1.0 - 0.4 * aprm_frac;
-    let finalVoid = base_void + (1.0 - base_void) * (recirc_frac * 1.2);
-    return Math.min(1.0, finalVoid);
+  if (type === 'RBMK') {
+    return 1.0 + 0.3 * aprmFrac; // Positive void coefficient
   }
-  else if (type === 'Classic') {
-    base_void = 1.0 - 0.3 * aprm_frac;
-    return base_void + (1.0 - base_void) * recirc_frac;
+
+  const base = 1.0 - cfg.voidSlope * aprmFrac;
+  return Math.min(1.0, base + (1.0 - base) * (recircFrac * cfg.voidEff));
+}
+
+function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure) {
+  const rodTerm = 0.2 + (rods * 0.8 / 100.0);
+  const densityTerm = density / 1000.0;
+  const fuelTerm = fuel / 100.0;
+  const xenonTerm = 1.0 - xenon01;
+
+  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
+
+  // Steam pressure effect only for non-Classic, non-RBMK modes
+  let pressureTerm = 1.0;
+  if (type !== 'Classic' && type !== 'RBMK') {
+    const pNorm = (pressure - 50) / 50;
+    pressureTerm = 1.0 + cfg.pressureEff * pNorm;
   }
-  else if (type === 'Self-Circulating') {
-    base_void = 1.0 - 0.2 * aprm_frac;
-    return base_void + (1.0 - base_void) * (recirc_frac * 0.8);
-  }
-  else if (type === 'RBMK') {
-    base_void = 1.0 + 0.3 * aprm_frac;
-    return base_void;
-  }
-  return 1.0;
+
+  const rawSF = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff * pressureTerm;
+  const sf = rawSF * cfg.calibration;
+  return Math.max(0.0001, sf);
+}
+
+function reactorPeriod(sf) {
+  if (sf <= 0) return NaN;
+  if (Math.abs(sf - 1.0) < 1e-9) return Infinity;
+  return 1.0 / Math.log(sf);
+}
+
+function realLifeEstimate(sf) {
+  if (sf <= 0) return null;
+  if (Math.abs(sf - 1.0) < 1e-9) return { period: Infinity, halfLife: Infinity, dir: 'stable' };
+  const period = 1.0 / Math.log(sf);
+  const halfLife = Math.abs(period) * Math.log(2);
+  return { period, halfLife, dir: period > 0 ? 'doubling' : 'halving' };
+}
+
+function criticalityCategory(sf) {
+  if (sf > 1.05)  return { label: 'STRONGLY SUPERCRITICAL', cls: 'super', sym: '🔺🔺' };
+  if (sf > 1.02)  return { label: 'SUPERCRITICAL', cls: 'super', sym: '🔺' };
+  if (sf > 0.98)  return { label: 'CRITICAL (stable)', cls: 'critical', sym: '✅' };
+  if (sf > 0.90)  return { label: 'SUBCRITICAL', cls: 'sub', sym: '🔻' };
+  return { label: 'DEEPLY SUBCRITICAL', cls: 'deep-sub', sym: '🔻🔻' };
 }
 
 // ══════════════════════════════════════════════
-// UI Helpers
+// Input Previews
 // ══════════════════════════════════════════════
-function toggleSimMode() {
-  const mode = document.querySelector('input[name="simMode"]:checked').value;
-  document.getElementById('speedPanel').style.display = mode === 'dynamic' ? 'block' : 'none';
+function updatePreviews() {
+  const aprm = getVal('aprm');
+  const recirc = getVal('recirc');
+  const temp = getVal('temp');
+  const pressure = getVal('pressure');
+  const type = document.getElementById('reactorType').value;
+  const cfg = MODE_CONSTANTS[type] || MODE_CONSTANTS.Classic;
+
+  if (!isNaN(aprm)) {
+    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - cfg.voidSlope * (aprm/100);
+    document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
+
+    if (!isNaN(recirc)) {
+      const vc = calcVoidCoeff(aprm, recirc, type);
+      document.getElementById('voidOut').textContent = `Void Coeff: ${vc.toFixed(4)}`;
+    }
+  } else {
+    document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
+  }
+
+  if (!isNaN(temp)) {
+    const d = calcWaterDensity(temp);
+    document.getElementById('densityOut').textContent = `Water Density: ${d.toFixed(1)} kg/m³`;
+  } else {
+    document.getElementById('densityOut').textContent = 'Water Density: —';
+  }
+
+  if (!isNaN(pressure) && document.getElementById('pressureOut')) {
+    if (type === 'Classic') {
+      document.getElementById('pressureOut').textContent = 'Not used in Classic mode';
+    } else {
+      const pNorm = (pressure - 50) / 50;
+      const pEff = 1.0 + cfg.pressureEff * pNorm;
+      document.getElementById('pressureOut').textContent = `Pressure Coeff: ${pEff.toFixed(4)}`;
+    }
+  }
 }
 
-function onTimeUnitChange() {
-  const unit = document.getElementById('timeUnit').value;
-  document.getElementById('scheduleLabel').textContent =
-    `Power Schedule (${unit === 'real' ? 'real-min' : 'game-min'} @ APRM %)`;
-  document.querySelectorAll('.schedule-row input[type="number"]').forEach((input, index) => {
-    if (index % 2 === 0) input.placeholder = unit === 'real' ? 'real-min' : 'game-min';
-  });
-  updateRealTimePreview();
-}
+['aprm', 'recirc', 'temp', 'pressure'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', updatePreviews);
+});
 
 function updateRealTimePreview() {
   const unit = document.getElementById('timeUnit').value;
@@ -110,34 +181,6 @@ function updateRealTimePreview() {
     }
   }
 }
-
-function updatePreviews() {
-  const aprm = getVal('aprm');
-  const recirc = getVal('recirc');
-  const temp = getVal('temp');
-  const type = document.getElementById('reactorType').value;
-
-  if (!isNaN(aprm)) {
-    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - (type === 'Stable' ? 0.4 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
-    document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
-    if (!isNaN(recirc)) {
-      const vc = calcVoidCoeff(aprm, recirc, type);
-      document.getElementById('voidOut').textContent = `Void Coeff: ${vc.toFixed(4)}`;
-    }
-  } else {
-    document.getElementById('baseVoidOut').textContent = 'Base Void Coeff: —';
-  }
-  if (!isNaN(temp)) {
-    const d = calcWaterDensity(temp);
-    document.getElementById('densityOut').textContent = `Water Density: ${d.toFixed(1)} kg/m³`;
-  } else {
-    document.getElementById('densityOut').textContent = 'Water Density: —';
-  }
-}
-
-['aprm','recirc','temp'].forEach(id => {
-  document.getElementById(id).addEventListener('input', updatePreviews);
-});
 document.getElementById('minutes').addEventListener('input', updateRealTimePreview);
 
 // ══════════════════════════════════════════════
@@ -167,19 +210,20 @@ function resetAll() {
 
   document.getElementById('reactorType').value = 'Classic';
   onReactorTypeChange();
-  document.getElementById('aprm').value = '80';
-  document.getElementById('recirc').value = '50';
-  document.getElementById('temp').value = '280';
-  document.getElementById('rods').value = '60';
-  document.getElementById('fuel').value = '54.21';
-  document.getElementById('xenon').value = '44.4';
+  document.getElementById('aprm').value = '57.69';
+  document.getElementById('recirc').value = '37';
+  document.getElementById('temp').value = '287';
+  document.getElementById('pressure').value = '60';
+  document.getElementById('rods').value = '72.03';
+  document.getElementById('fuel').value = '69.13';
+  document.getElementById('xenon').value = '14.6';
 
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function saveResult() {
-  if (!SNAPSHOT || Object.keys(SNAPSHOT).length === 0) return;
+  if (!SNAPSHOT || !SNAPSHOT.sf) return;
   const saveData = {
     timestamp: new Date().toLocaleString(),
     inputs: {
@@ -187,6 +231,7 @@ function saveResult() {
       aprm: document.getElementById('aprm').value,
       recirc: document.getElementById('recirc').value,
       temp: document.getElementById('temp').value,
+      pressure: document.getElementById('pressure').value,
       rods: document.getElementById('rods').value,
       fuel: document.getElementById('fuel').value,
       xenon: document.getElementById('xenon').value
@@ -202,10 +247,11 @@ function loadSave() {
   const saved = localStorage.getItem('rbwr_save');
   if (!saved) return;
   const data = JSON.parse(saved);
-  if(data.inputs.type) document.getElementById('reactorType').value = data.inputs.type;
+  if (data.inputs.type) document.getElementById('reactorType').value = data.inputs.type;
   document.getElementById('aprm').value = data.inputs.aprm;
   document.getElementById('recirc').value = data.inputs.recirc;
   document.getElementById('temp').value = data.inputs.temp;
+  if (data.inputs.pressure) document.getElementById('pressure').value = data.inputs.pressure;
   document.getElementById('rods').value = data.inputs.rods;
   document.getElementById('fuel').value = data.inputs.fuel;
   document.getElementById('xenon').value = data.inputs.xenon;
@@ -231,61 +277,7 @@ function checkSaveOnLoad() {
 }
 
 // ══════════════════════════════════════════════
-// Math Engine
-// ══════════════════════════════════════════════
-function calcWaterDensity(t) {
-  return -0.000004467711 * t**3 - 0.000560288485 * t**2 - 0.429148844451 * t + 1010.035413387815;
-}
-
-function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc) {
-  let rodTerm = 0.2 + rods * 0.8 / 100.0;
-
-  // RBMK Rod Inverse Effect (Graphite Displacers)
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    rodTerm *= 0.4;
-  }
-
-  const densityTerm = density / 1000.0;
-  const fuelTerm = fuel / 100.0;
-  const xenonTerm = 1.0 - xenon01;
-
-  let sf = 2.0 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-
-  // Apply Live Game Calibration (Mode-Specific)
-  sf *= (MODE_CONSTANTS[type] || 1.406);
-
-  // RBMK Inverse Recirculation Penalty
-  if (type === 'RBMK') {
-    sf -= (recirc / 100.0) * 1.5;
-  }
-
-  return Math.max(0.0001, sf);
-}
-
-function reactorPeriod(sf) {
-  if (sf <= 0) return NaN;
-  if (Math.abs(sf - 1.0) < 1e-9) return Infinity;
-  return 1.0 / Math.log(sf);
-}
-
-function realLifeEstimate(sf) {
-  if (sf <= 0) return null;
-  if (Math.abs(sf - 1.0) < 1e-9) return { period: Infinity, halfLife: Infinity, dir: 'stable' };
-  const period = 1.0 / Math.log(sf);
-  const halfLife = Math.abs(period) * Math.log(2);
-  return { period, halfLife, dir: period > 0 ? 'doubling' : 'halving' };
-}
-
-function criticalityCategory(sf) {
-  if (sf > 1.05)  return { label: 'STRONGLY SUPERCRITICAL', cls: 'super', sym: '🔺🔺' };
-  if (sf > 1.02)  return { label: 'SUPERCRITICAL', cls: 'super', sym: '🔺' };
-  if (sf > 0.98)  return { label: 'CRITICAL (stable)', cls: 'critical', sym: '✅' };
-  if (sf > 0.90)  return { label: 'SUBCRITICAL', cls: 'sub', sym: '🔻' };
-  return { label: 'DEEPLY SUBCRITICAL', cls: 'deep-sub', sym: '🔻🔻' };
-}
-
-// ══════════════════════════════════════════════
-// Snapshot Logic
+// Snapshot Logic (1D)
 // ══════════════════════════════════════════════
 let SNAPSHOT = {};
 
@@ -295,6 +287,7 @@ function calculateSnapshot() {
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
+  const pressure = getVal('pressure') || 60;
   const rods = getVal('rods');
   const fuel = getVal('fuel');
   const xenonPct = getVal('xenon');
@@ -307,24 +300,13 @@ function calculateSnapshot() {
     validateRange(fuel, 0, 100, 'Fuel'),
     validateRange(xenonPct, 0, 100, 'Xenon'),
   ].filter(e => e !== null);
-
   if (errs.length) { showError(errs[0]); return; }
 
   const density = calcWaterDensity(temp);
-  const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - (type === 'Stable' ? 0.4 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
   const voidCoeff = calcVoidCoeff(aprm, recirc, type);
   const xenon01 = xenonPct / 100.0;
 
-  let rodTerm = 0.2 + rods * 0.8 / 100.0;
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    rodTerm *= 0.4;
-  }
-
-  const densityTerm = density / 1000.0;
-  const fuelTerm = fuel / 100.0;
-  const xenonTerm = 1.0 - xenon01;
-
-  const sf = calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc);
+  const sf = calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, pressure);
   const period = reactorPeriod(sf);
   const cat = criticalityCategory(sf);
 
@@ -333,11 +315,10 @@ function calculateSnapshot() {
     rate = aprm / period;
   }
 
-  SNAPSHOT = { type, aprm, recirc, temp, rods, fuel, xenonPct, xenon01,
-               density, baseVoid, voidCoeff, sf, period, cat, rate,
-               rodTerm, densityTerm, fuelTerm, xenonTerm };
+  SNAPSHOT = { type, aprm, recirc, temp, pressure, rods, fuel, xenonPct, xenon01,
+               density, voidCoeff, sf, period, cat, rate };
 
-  // Show/Hide Warnings and Checklists
+  // Reactor Type Warnings
   const warnEl = document.getElementById('typeWarning');
   const rmkRodWarn = document.getElementById('rmkRodWarning');
   const rmkChecklist = document.getElementById('rmkChecklist');
@@ -369,19 +350,17 @@ function calculateSnapshot() {
     warnEl.style.background = 'rgba(231,76,60,0.15)';
     warnEl.style.color = 'var(--red)';
     warnEl.style.border = '1px solid var(--red)';
-
     rmkChecklist.style.display = 'block';
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
 
   document.getElementById('factorTable').innerHTML = `
-    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 ${type === 'RBMK' && rods >= 60 && rods <= 80 ? '× 0.4 (Penalty)' : ''} = ${rodTerm.toFixed(4)}</td></tr>
-    <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
-    <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
-    <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
-    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(1)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
-    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.406).toFixed(3)}</td></tr>
-    ${type === 'RBMK' ? `<tr><td>RBMK Recirc Penalty</td><td style="color:var(--red)">-${((recirc/100)*1.5).toFixed(4)}</td></tr>` : ''}
+    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(2)}×0.8/100 = ${(0.2 + rods*0.8/100).toFixed(4)}</td></tr>
+    <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${(density/1000).toFixed(4)}</td></tr>
+    <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${(fuel/100).toFixed(4)}</td></tr>
+    <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${(1 - xenon01).toFixed(4)}</td></tr>
+    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (${type})</td></tr>
+    <tr><td>Calibration</td><td>× ${MODE_CONSTANTS[type].calibration}</td></tr>
   `;
 
   document.getElementById('sfValue').textContent = (sf * 100).toFixed(1) + '%';
@@ -406,7 +385,7 @@ function calculateSnapshot() {
   const rEl = document.getElementById('rateInfo');
   if (isFinite(rate)) {
     const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-    rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
+    rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(3)}% / sec</b></span>`;
   } else {
     rEl.textContent = '';
   }
@@ -422,24 +401,22 @@ function calculateSnapshot() {
   }
 
   document.getElementById('snapshotImprovements').innerHTML =
-    buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
+    buildImprovementsHTML(sf, recirc, type, rods);
 
   document.getElementById('snapshotPanel').classList.add('visible');
   document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
 }
 
-function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type) {
-  const calib = MODE_CONSTANTS[type] || 1.406;
+function buildImprovementsHTML(sf, recirc, type, rods) {
   let html = `<div class="improvement"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
     if (recirc > 0 && type === 'RBMK') {
-      html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
+      html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity</li>`;
     } else if (recirc < 100 && type !== 'RBMK') {
-      const sens = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / Math.max(0.01, recirc/100);
-      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sens*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
+      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: Adds reactivity</li>`;
     }
     html += `</ul></div>`;
     return html;
@@ -450,35 +427,23 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
     : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
 
   html += `<ul>`;
-
   if (recirc > 0 && type === 'RBMK') {
-    html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
+    html += `<li><b>1. Recirculation (RBMK):</b> Lowering recirculation INCREASES reactivity</li>`;
   } else if (recirc < 100 && type !== 'RBMK') {
-    const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
-    html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
+    html += `<li><b>1. Recirculation:</b> Increasing recirculation adds reactivity</li>`;
   }
 
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-      html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
-  } else {
-      const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-      if (sf < 1.0 && rods < 100) {
-        const gain = rodSensPerPct * (100 - rods);
-        html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b></li>`;
-      }
+    html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty</li>`;
+  } else if (sf < 1.0 && rods < 100) {
+    html += `<li><b>2. Control rods:</b> Pulling rods further out adds reactivity</li>`;
   }
-
-  if (xenon01 > 0 && sf < 1.0) {
-    const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
-    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
-  }
-
   html += `</ul></div>`;
   return html;
 }
 
 // ══════════════════════════════════════════════
-// Transient Logic
+// Transient Logic (1D Iodine/Xenon loop)
 // ══════════════════════════════════════════════
 function showTransientPanel() {
   document.getElementById('transientPanel').classList.add('visible');
@@ -500,7 +465,6 @@ document.querySelectorAll('input[name="behavior"]').forEach(r => {
 function addScheduleRow() {
   const unit = document.getElementById('timeUnit').value;
   const placeholderText = unit === 'real' ? 'real-min' : 'game-min';
-
   const container = document.getElementById('scheduleRows');
   const row = document.createElement('div');
   row.className = 'schedule-row';
@@ -519,6 +483,30 @@ function addScheduleRow() {
 
 let activeCharts = [];
 let liveInterval = null;
+
+function simulate1D(iodine0, xenon0, powers, type, recirc, rods, density, fuel, pressure) {
+  let iodine = iodine0;
+  let xenon = xenon0;
+  const history = [];
+
+  for (let step = 0; step < powers.length; step++) {
+    const power = powers[step];
+    iodine += power * GAME_SCALING;
+    const iodineDecay = iodine * GAME_SCALING;
+    iodine -= iodineDecay;
+    xenon += iodineDecay;
+    xenon -= (2.0 / 3.0) * xenon * GAME_SCALING;
+    xenon -= power * xenon * GAME_SCALING;
+
+    iodine = Math.max(0, Math.min(1, iodine));
+    xenon = Math.max(0, Math.min(1, xenon));
+
+    const vc = calcVoidCoeff(power * 100, recirc, type);
+    const sf = calcSomeFactors(rods, density, fuel, xenon, vc, type, pressure);
+    history.push({ t: step, power, iodine, xenon, sf });
+  }
+  return history;
+}
 
 function runTransient() {
   if (!SNAPSHOT.sf) { showError('Please run the snapshot calculation first.'); return; }
@@ -562,7 +550,7 @@ function runTransient() {
   const iodine01 = iodinePct / 100.0;
 
   if (simMode === 'static') {
-    const history = simulateStatic(iodine01, SNAPSHOT.xenon01, powers, SNAPSHOT.type, SNAPSHOT.recirc);
+    const history = simulate1D(iodine01, SNAPSHOT.xenon01, powers, SNAPSHOT.type, SNAPSHOT.recirc, SNAPSHOT.rods, SNAPSHOT.density, SNAPSHOT.fuel, SNAPSHOT.pressure);
     renderStaticResults(history, SNAPSHOT, gameMins, handsOff);
     document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
   } else {
@@ -572,48 +560,12 @@ function runTransient() {
   }
 }
 
-function simulateStatic(iodine0, xenon0, powers, type, recirc) {
+function startDynamicSimulation(iodine0, xenon0, powers, totalGameMins, speed, handsOff) {
+  let step = 0;
   let iodine = iodine0;
   let xenon = xenon0;
-  const history = [];
-  for (let step = 0; step < powers.length; step++) {
-    const power = powers[step];
-    iodine += power * GAME_SCALING;
-    const iodineDecay = iodine * GAME_SCALING;
-    iodine -= iodineDecay;
-    xenon += iodineDecay;
-    xenon -= (2.0 / 3.0) * xenon * GAME_SCALING;
-    xenon -= power * xenon * GAME_SCALING;
-    iodine = Math.max(0, Math.min(1, iodine));
-    xenon = Math.max(0, Math.min(1, xenon));
-    history.push({ t: step, power, iodine, xenon });
-  }
-  return history;
-}
 
-function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff) {
-  let step = 0;
-  let currentPower = powers[0];
-
-  const sfAt = (xen, curPwr) => {
-    const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
-    let rTerm = SNAPSHOT.rodTerm;
-    if (SNAPSHOT.type === 'RBMK' && SNAPSHOT.rods >= 60 && SNAPSHOT.rods <= 80) {
-      rTerm *= 0.4;
-    }
-    let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
-
-    // Apply Live Game Calibration (Mode-Specific)
-    sf *= (MODE_CONSTANTS[SNAPSHOT.type] || 1.406);
-
-    if (SNAPSHOT.type === 'RBMK') {
-      sf -= (SNAPSHOT.recirc / 100.0) * 1.5;
-    }
-    return Math.max(0.0001, sf);
-  };
-
-  const labels = [];
-  const iodineData = [], xenonData = [], periodData = [];
+  const labels = [], iodineData = [], xenonData = [], periodData = [];
   const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
   const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
   const ctxPeriod = document.getElementById('liveChartPeriod').getContext('2d');
@@ -645,52 +597,55 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     }
 
     const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
-    for (let i = 0; i < stepsToSimulate; i++) {
-        if (step >= powers.length) break;
-        currentPower = powers[step];
-        iodine += currentPower * GAME_SCALING;
-        const decay = iodine * GAME_SCALING;
-        iodine -= decay;
-        xenon += decay;
-        xenon -= (2.0/3.0) * xenon * GAME_SCALING;
-        xenon -= currentPower * xenon * GAME_SCALING;
-        iodine = Math.max(0, Math.min(1, iodine));
-        xenon = Math.max(0, Math.min(1, xenon));
+    let curSf = 1.0;
 
-        const currentGameMin = step / 60;
-        if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
-            labels.push(currentGameMin.toFixed(1));
-            iodineData.push(iodine * 100);
-            xenonData.push(xenon * 100);
-            const sf = sfAt(xenon, currentPower);
-            periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
-        }
-        step++;
+    for (let i = 0; i < stepsToSimulate; i++) {
+      if (step >= powers.length) break;
+      const power = powers[step];
+
+      iodine += power * GAME_SCALING;
+      const decay = iodine * GAME_SCALING;
+      iodine -= decay;
+      xenon += decay;
+      xenon -= (2.0/3.0) * xenon * GAME_SCALING;
+      xenon -= power * xenon * GAME_SCALING;
+      iodine = Math.max(0, Math.min(1, iodine));
+      xenon = Math.max(0, Math.min(1, xenon));
+
+      const vc = calcVoidCoeff(power * 100, SNAPSHOT.recirc, SNAPSHOT.type);
+      curSf = calcSomeFactors(SNAPSHOT.rods, SNAPSHOT.density, SNAPSHOT.fuel, xenon, vc, SNAPSHOT.type, SNAPSHOT.pressure);
+
+      const currentGameMin = step / 60;
+      if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
+        labels.push(currentGameMin.toFixed(1));
+        iodineData.push(iodine * 100);
+        xenonData.push(xenon * 100);
+        const per = reactorPeriod(curSf);
+        periodData.push(isFinite(per) ? Math.max(-200, Math.min(200, per)) : 200);
+      }
+      step++;
     }
 
-    const sf = sfAt(xenon, currentPower);
-    const period = reactorPeriod(sf);
-    const rate = (currentPower * 100) / period;
+    const per = reactorPeriod(curSf);
+    const curPowerPct = (step < powers.length ? powers[step] : powers[powers.length - 1]) * 100;
+    const rate = curPowerPct / per;
 
-    const currentGameMin = step / 60;
-    const totalGameMin = totalGameMins;
     document.getElementById('liveClock').textContent =
-        `${currentGameMin.toFixed(1)} / ${totalGameMin.toFixed(1)} game-min`;
+      `${(step/60).toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
 
-    document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
-    document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
+    document.getElementById('liveAPRM').textContent = curPowerPct.toFixed(1) + '%';
+    document.getElementById('livePeriod').textContent = isFinite(per) ? per.toFixed(1) + 's' : '∞';
 
     const rateEl = document.getElementById('liveRate');
     if (isFinite(rate)) {
-        rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s';
-        rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(3) + '%/s';
+      rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
     } else {
-        rateEl.textContent = '0.00%/s';
-        rateEl.style.color = 'var(--muted)';
+      rateEl.textContent = '0.000%/s';
+      rateEl.style.color = 'var(--muted)';
     }
 
     chartI.update(); chartX.update(); chartP.update();
-
   }, tickRateMs);
 }
 
@@ -703,9 +658,7 @@ function renderDynamicUI(totalMins, handsOff) {
     <div class="panel" style="border-color: var(--accent);">
       <h2>Live Dynamic Simulation</h2>
       ${handsOff ? '<div style="color:var(--purple);font-size:0.8rem;margin-bottom:10px;">HANDS-OFF MODE</div>' : ''}
-
       <div class="live-clock" id="liveClock">0.0 / ${totalMins.toFixed(1)} game-min</div>
-
       <div class="live-stats">
         <div class="live-stat-box">
           <div class="label" style="font-size:0.75rem;color:var(--muted);">APRM</div>
@@ -723,11 +676,9 @@ function renderDynamicUI(totalMins, handsOff) {
 
       <div class="graph-title" style="color: var(--purple);">1. Iodine Concentration (%)</div>
       <div class="graph-container"><canvas id="liveChartIodine"></canvas></div>
-
       <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div>
       <div class="graph-container"><canvas id="liveChartXenon"></canvas></div>
-
-      <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s) (Capped at ±200s)</div>
+      <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s)</div>
       <div class="graph-container"><canvas id="liveChartPeriod"></canvas></div>
 
       <div class="btn-row" style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 16px;">
@@ -740,25 +691,6 @@ function renderDynamicUI(totalMins, handsOff) {
 }
 
 function renderStaticResults(history, snap, minutes, handsOff) {
-  const calib = MODE_CONSTANTS[snap.type] || 1.406;
-  const sfAt = (i) => {
-    const vc = calcVoidCoeff(history[i].power * 100, snap.recirc, snap.type);
-    let rTerm = snap.rodTerm;
-    if (snap.type === 'RBMK' && snap.rods >= 60 && snap.rods <= 80) {
-      rTerm *= 0.4;
-    }
-    let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
-
-    // Apply Live Game Calibration (Mode-Specific)
-    sf *= calib;
-
-    if (snap.type === 'RBMK') {
-      sf -= (snap.recirc / 100.0) * 1.5;
-    }
-    return Math.max(0.0001, sf);
-  };
-  const periodAt = (i) => reactorPeriod(sfAt(i));
-
   const container = document.getElementById('transientResults');
   let html = '';
 
@@ -768,7 +700,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     <div class="graph-container"><canvas id="chartIodine"></canvas></div>
     <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div>
     <div class="graph-container"><canvas id="chartXenon"></canvas></div>
-    <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s) — Positive = Rising, Negative = Falling</div>
+    <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s)</div>
     <div class="graph-container"><canvas id="chartPeriod"></canvas></div>
   </div>`;
 
@@ -789,11 +721,9 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   for (let i = 0; i < history.length; i++) {
     if (i % reportEvery === 0 || i === history.length - 1) {
       const h = history[i];
-      const sf = sfAt(i);
-      const per = periodAt(i);
+      const per = reactorPeriod(h.sf);
       const rate = isFinite(per) && per !== 0 ? (h.power * 100) / per : 0;
-
-      const rateStr = isFinite(rate) ? ((rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s') : '0.00%/s';
+      const rateStr = isFinite(rate) ? ((rate > 0 ? '+' : '') + rate.toFixed(3) + '%/s') : '0.000%/s';
       const rateClr = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
 
       html += `<tr>
@@ -802,7 +732,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
         <td>${(h.iodine*100).toFixed(1)}%</td>
         <td>${(h.xenon*100).toFixed(1)}%</td>
         <td style="color:${rateClr};">${rateStr}</td>
-        <td style="color:${sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(sf*100).toFixed(1)}%</td>
+        <td style="color:${h.sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(h.sf*100).toFixed(1)}%</td>
       </tr>`;
     }
   }
@@ -810,9 +740,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
 
   const first = history[0];
   const last = history[history.length - 1];
-  const finalSf = sfAt(history.length - 1);
-  const finalCat = criticalityCategory(finalSf);
-  const dir = last.xenon > snap.xenon01 ? 'RISING' : 'FALLING';
+  const finalCat = criticalityCategory(last.sf);
 
   html += `<div class="panel">
     <h2>Transient Summary</h2>
@@ -824,27 +752,12 @@ function renderStaticResults(history, snap, minutes, handsOff) {
       <tr><td></td><td><b>Start</b></td><td><b>End</b></td><td><b>Change</b></td></tr>
       <tr><td>Xenon</td><td>${(snap.xenon01*100).toFixed(1)}%</td>
           <td>${(last.xenon*100).toFixed(1)}%</td>
-          <td style="color:${last.xenon>snap.xenon01?'var(--red)':'var(--yellow)'};">${((last.xenon-snap.xenon01)*100>0?'+':'')}${((last.xenon-snap.xenon01)*100).toFixed(1)}% (${dir})</td></tr>
-      <tr><td>Iodine</td><td>${(first.iodine*100).toFixed(1)}%</td>
-          <td>${(last.iodine*100).toFixed(1)}%</td>
-          <td>${((last.iodine-first.iodine)*100>0?'+':'')}${((last.iodine-first.iodine)*100).toFixed(1)}%</td></tr>
-      <tr><td>Reactivity</td><td>${(sfAt(0)*100).toFixed(1)}%</td>
-          <td>${(finalSf*100).toFixed(1)}%</td>
-          <td style="color:${finalSf>sfAt(0)?'var(--red)':'var(--yellow)'};">${((finalSf-sfAt(0))*100>0?'+':'')}${((finalSf-sfAt(0))*100).toFixed(1)}%</td></tr>
+          <td style="color:${last.xenon>snap.xenon01?'var(--red)':'var(--yellow)'};">${((last.xenon-snap.xenon01)*100).toFixed(1)}%</td></tr>
+      <tr><td>Reactivity</td><td>${(snap.sf*100).toFixed(1)}%</td>
+          <td>${(last.sf*100).toFixed(1)}%</td>
+          <td style="color:${last.sf>snap.sf?'var(--red)':'var(--yellow)'};">${((last.sf-snap.sf)*100).toFixed(1)}%</td></tr>
     </table>
     <div class="status ${finalCat.cls}">Final: ${finalCat.sym} ${finalCat.label}</div>
-  </div>`;
-
-  html += renderPeriodDrift(history, sfAt, periodAt, handsOff);
-  html += renderDuration(history, sfAt, snap);
-
-  const endXenonTerm = 1 - last.xenon;
-  html += `<div class="panel">
-    <h2>Post-Transient Improvement Methods</h2>
-    <div style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);margin-bottom:10px;">
-      Based on end state: reactivity ${(finalSf*100).toFixed(1)}%, xenon ${(last.xenon*100).toFixed(1)}%
-    </div>
-    ${buildImprovementsHTML(finalSf, snap.recirc, snap.voidCoeff, snap.rodTerm, snap.densityTerm, snap.fuelTerm, endXenonTerm, last.power*100, snap.rods, last.xenon, snap.type)}
   </div>`;
 
   html += `<div class="panel" style="text-align: center;">
@@ -856,12 +769,11 @@ function renderStaticResults(history, snap, minutes, handsOff) {
 
   const labels = [], iodineData = [], xenonData = [], periodData = [];
   const stepSize = Math.max(1, Math.floor(history.length / 200));
-
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
     iodineData.push(history[i].iodine * 100);
     xenonData.push(history[i].xenon * 100);
-    const p = periodAt(i);
+    const p = reactorPeriod(history[i].sf);
     periodData.push(isFinite(p) ? Math.max(-500, Math.min(500, p)) : 500);
   }
 
@@ -885,93 +797,22 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   }));
 }
 
-function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
-  const n = history.length;
-  const idxs = [0, Math.floor(n/2), n-1];
-  const labels = ['Start', 'Middle', 'End'];
-
-  const periodLabel = (p) => {
-    if (isNaN(p)) return { text: 'undefined', cls: 'period-nan' };
-    if (!isFinite(p)) return { text: 'INFINITE (critical)', cls: 'period-inf' };
-    if (p > 0) return { text: `+${p.toFixed(2)} s (POWER RISING)`, cls: 'period-pos' };
-    return { text: `${p.toFixed(2)} s (POWER FALLING)`, cls: 'period-neg' };
-  };
-
-  let html = `<div class="panel"><h2>Reactor Period Drift Analysis</h2>
-    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
-
-  labels.forEach((lab, i) => {
-    const idx = idxs[i];
-    const p = periodAt(idx);
-    const pl = periodLabel(p);
-    const tMin = history[idx].t / 60;
-    html += `<div class="period-line"><span class="time">${lab} (${tMin.toFixed(1)}m)</span><span class="period ${pl.cls}">${pl.text}</span></div>`;
+function onTimeUnitChange() {
+  const unit = document.getElementById('timeUnit').value;
+  document.getElementById('scheduleLabel').textContent =
+    `Power Schedule (${unit === 'real' ? 'real-min' : 'game-min'} @ APRM %)`;
+  document.querySelectorAll('.schedule-row input[type="number"]').forEach((input, index) => {
+    if (index % 2 === 0) input.placeholder = unit === 'real' ? 'real-min' : 'game-min';
   });
-  html += `</div>`;
-
-  const pStart = periodAt(0);
-  const pEnd = periodAt(n-1);
-  html += `<div class="improvement"><h4>Drift direction (start → end)</h4><ul>`;
-  if (!isFinite(pStart) || !isFinite(pEnd)) {
-    html += `<li>Involves infinite period — reactor crosses criticality.</li>`;
-  } else if (pStart > 0 && pEnd > 0) {
-    html += `<li>Period ${pEnd > pStart ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-  } else if (pStart < 0 && pEnd < 0) {
-    html += `<li>Negative period ${Math.abs(pEnd) > Math.abs(pStart) ? 'LENGTHENING' : 'SHORTENING'} (${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s)</li>`;
-  }
-  html += `</ul></div>`;
-
-  if (handsOff) {
-    html += `<div class="verdict ok"><b>HANDS-OFF PERIOD VERDICT:</b><br>`;
-    html += `Doing nothing leads to period: ${pStart.toFixed(2)}s → ${pEnd.toFixed(2)}s.</div>`;
-  }
-  html += `</div>`;
-  return html;
+  updateRealTimePreview();
 }
 
-function renderDuration(history, sfAt, snap) {
-  const n = history.length;
-  const cats = [];
-  for (let i = 0; i < n; i++) cats.push(criticalityCategory(sfAt(i)).label);
-
-  const startCat = cats[0];
-  let changeIdx = null;
-  for (let i = 1; i < n; i++) if (cats[i] !== startCat) { changeIdx = i; break; }
-  const endCat = cats[n-1];
-  const totalMin = history[n-1].t / 60;
-
-  let html = `<div class="panel"><h2>Duration Analysis</h2>
-    <div style="font-family:'Consolas',monospace;font-size:0.85rem;">`;
-  html += `<div class="period-line"><span class="time">Current state</span><span class="period">${startCat}</span></div>`;
-
-  if (changeIdx === null) {
-    html += `<div class="period-line"><span class="time">Duration</span><span class="period">ENTIRE simulation (${totalMin.toFixed(1)} game-min)</span></div>`;
-  } else {
-    html += `<div class="period-line"><span class="time">Changes to ${cats[changeIdx]} at</span><span class="period">t = ${(history[changeIdx].t/60).toFixed(1)} game-min</span></div>`;
-  }
-  html += `</div>`;
-
-  html += `<div style="margin-top:14px;">
-    <div class="timeline-row header"><div>Category</div><div>From</div><div>To</div><div>Duration</div></div>`;
-  let segStart = 0;
-  for (let i = 1; i <= n; i++) {
-    if (i === n || cats[i] !== cats[segStart]) {
-      const segEnd = i - 1;
-      const tFrom = history[segStart].t / 60;
-      const tTo = history[segEnd].t / 60;
-      html += `<div class="timeline-row">
-        <div class="cat">${cats[segStart]}</div>
-        <div>${tFrom.toFixed(1)}</div>
-        <div>${tTo.toFixed(1)}</div>
-        <div>${(tTo - tFrom).toFixed(1)}</div>
-      </div>`;
-      segStart = i;
-    }
-  }
-  html += `</div></div>`;
-  return html;
+function toggleSimMode() {
+  const mode = document.querySelector('input[name="simMode"]:checked').value;
+  document.getElementById('speedPanel').style.display = mode === 'dynamic' ? 'block' : 'none';
 }
 
+// Init
 onReactorTypeChange();
 updatePreviews();
 updateRealTimePreview();
