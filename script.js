@@ -208,8 +208,9 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  if (lockedFields.fuel) return;
-  
+  // ✅ BUG FIX: Removed "if (lockedFields.fuel) return;" 
+  // Because the button only appears when locked, we want it to run!
+
   const fuelInput = document.getElementById('fuel');
   const aprmInput = document.getElementById('aprm');
   
