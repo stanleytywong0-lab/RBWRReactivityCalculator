@@ -117,6 +117,90 @@ function toggleFieldLock(field) {
   }
 }
 
+// ══════════════════════════════════════════════
+// Fuel Auto-Burn Simulation
+// ══════════════════════════════════════════════
+function toggleFuelBurn() {
+  fuelBurnEnabled = !fuelBurnEnabled;
+  const btn = document.getElementById('fuelBurnBtn');
+  
+  if (fuelBurnEnabled) {
+    btn.textContent = '🔥 Fuel Auto-Burn: ON';
+    btn.style.background = 'var(--orange)';
+    btn.style.color = 'white';
+    btn.style.borderColor = 'var(--orange)';
+    startFuelBurnSimulation();
+  } else {
+    btn.textContent = '🔥 Fuel Auto-Burn: OFF';
+    btn.style.background = 'var(--panel-2)';
+    btn.style.color = 'var(--text)';
+    btn.style.borderColor = 'var(--border)';
+    stopFuelBurnSimulation();
+  }
+}
+
+function startFuelBurnSimulation() {
+  // Update every 1 real second (game runs at ~5.45x speed, so 1 real sec = 5.45 game sec)
+  fuelBurnInterval = setInterval(() => {
+    simulateFuelBurn();
+  }, 1000);
+}
+
+function stopFuelBurnSimulation() {
+  if (fuelBurnInterval) {
+    clearInterval(fuelBurnInterval);
+    fuelBurnInterval = null;
+  }
+  lastFuelBurnTime = null;
+}
+
+function simulateFuelBurn() {
+  // Only burn if fuel is NOT locked
+  if (lockedFields.fuel) return;
+  
+  const fuelInput = document.getElementById('fuel');
+  const aprmInput = document.getElementById('aprm');
+  
+  let currentFuel = parseFloat(fuelInput.value);
+  let currentAPRM = parseFloat(aprmInput.value);
+  
+  if (isNaN(currentFuel) || isNaN(currentAPRM)) return;
+  if (currentFuel <= 0) return; // Can't burn below 0
+  
+  // Calculate fuel burn: (APRM / 100) × Multiplier × Time
+  // Time is 1 second (real time), but game runs at 60/11 = 5.45x speed
+  const gameTimeMultiplier = 60 / 11; // ~5.45
+  const fuelBurned = (currentAPRM / 100) * fuelBurnMultiplier * gameTimeMultiplier;
+  
+  currentFuel -= fuelBurned;
+  currentFuel = Math.max(0, currentFuel); // Don't go below 0
+  
+  // Update the fuel input
+  fuelInput.value = currentFuel.toFixed(2);
+  
+  // Update the card display
+  document.getElementById('cardFuel').textContent = currentFuel.toFixed(2) + '%';
+  
+  // Update previews and recalculate
+  updatePreviews();
+  isLiveRefresh = true;
+  calculateSnapshot();
+  isLiveRefresh = false;
+  
+  // Update burn rate display
+  const burnRate = (currentAPRM / 100) * fuelBurnMultiplier;
+  document.getElementById('fuelBurnInfo').textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
+}
+
+function updateFuelBurnMultiplier(newMultiplier) {
+  fuelBurnMultiplier = newMultiplier;
+  if (fuelBurnEnabled) {
+    const aprm = parseFloat(document.getElementById('aprm').value) || 0;
+    const burnRate = (aprm / 100) * fuelBurnMultiplier;
+    document.getElementById('fuelBurnInfo').textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
+  }
+}
+
 function applyCardEdit(field) {
   const editInput = document.getElementById(`edit_${field}`);
   const mainInput = document.getElementById(field); // e.g., #aprm, #fuel
