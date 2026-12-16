@@ -13,6 +13,10 @@ const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 // ══════════════════════════════════════════════
 // State flags
 // ══════════════════════════════════════════════
+let fuelBurnEnabled = false;
+let fuelBurnInterval = null;
+let fuelBurnMultiplier = 0.54; // Default from API
+let lastFuelBurnTime = null;
 let liveUpdateInterval = null;
 let liveUpdateActive = false;
 let lastUpdatedAt = null;
