@@ -11,7 +11,7 @@ const MODE_CONSTANTS = {
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 // ══════════════════════════════════════════════
-// Live Update State
+// State flags
 // ══════════════════════════════════════════════
 let liveUpdateInterval = null;
 let liveUpdateActive = false;
@@ -21,6 +21,12 @@ let previousAPRM = null;
 let currentLiveJobId = null;
 let currentLiveUnit = 'Unit1';
 let isLiveRefresh = false;
+
+let dynamicSimRunning = false;
+let currentDynamicSpeed = 1;
+let currentTransientHandsOff = true;
+let currentTransientGameMins = 30;
+let stopwatchStopped = false;
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -108,6 +114,16 @@ function calcVoidCoeff(aprmPct, recircPct, type) {
 function toggleSimMode() {
   const mode = document.querySelector('input[name="simMode"]:checked').value;
   document.getElementById('speedPanel').style.display = mode === 'dynamic' ? 'block' : 'none';
+}
+
+function toggleInfiniteMode() {
+  const inf = document.getElementById('infiniteMode')?.checked;
+  const minsInput = document.getElementById('minutes');
+  if (minsInput) {
+    minsInput.disabled = !!inf;
+    if (inf) minsInput.value = '∞';
+    else minsInput.value = '30';
+  }
 }
 
 function onTimeUnitChange() {
@@ -205,8 +221,10 @@ function resetAll() {
   document.getElementById('fuel').value = '54.21';
   document.getElementById('xenon').value = '44.4';
   document.getElementById('pressure').value = '7100';
+  const inf = document.getElementById('infiniteMode');
+  if (inf) { inf.checked = false; toggleInfiniteMode(); }
 
-  switchInputMode('auto');
+  switchInputMode('manual');
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -532,12 +550,17 @@ function runTransient() {
   if (!SNAPSHOT.sf) { showError('Please run the snapshot calculation first.'); return; }
 
   const iodinePct = getVal('iodine');
-  const inputMins = getVal('minutes');
+  const infMode = document.getElementById('infiniteMode')?.checked || false;
+  const inputMins = infMode ? 0 : getVal('minutes');
   const unit = document.getElementById('timeUnit').value;
-  let gameMins = unit === 'real' ? realSecToGameMin(inputMins * 60) : inputMins;
+  let gameMins = infMode ? 0 : (unit === 'real' ? realSecToGameMin(inputMins * 60) : inputMins);
 
-  const errs = [validateRange(iodinePct, 0, 100, 'Iodine'), validateRange(gameMins, 0.1, 6000, 'Duration')].filter(e => e !== null);
-  if (errs.length) { showError(errs[0]); return; }
+  const errs = [];
+  if (!infMode) {
+    if (validateRange(iodinePct, 0, 100, 'Iodine')) errs.push(validateRange(iodinePct, 0, 100, 'Iodine'));
+    if (validateRange(gameMins, 0.1, 6000, 'Duration')) errs.push(validateRange(gameMins, 0.1, 6000, 'Duration'));
+    if (errs.length) { showError(errs[0]); return; }
+  }
 
   const behavior = document.querySelector('input[name="behavior"]:checked').value;
   const handsOff = behavior === 'handsoff';
@@ -545,7 +568,7 @@ function runTransient() {
 
   let powers = [];
   if (handsOff) {
-    const nSteps = Math.floor(gameMins * 60);
+    const nSteps = infMode ? 0 : Math.floor(gameMins * 60);
     for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
   } else {
     const rows = document.querySelectorAll('.schedule-row');
@@ -561,11 +584,13 @@ function runTransient() {
     });
   }
 
-  if (powers.length === 0) { showError('No simulation steps generated.'); return; }
+  if (!infMode && powers.length === 0) { showError('No simulation steps generated.'); return; }
 
   if (liveInterval) clearInterval(liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
+  dynamicSimRunning = false;
+  stopwatchStopped = false;
 
   const iodine01 = iodinePct / 100.0;
 
@@ -575,8 +600,11 @@ function runTransient() {
     document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
   } else {
     const speed = parseFloat(document.querySelector('input[name="simSpeed"]:checked').value);
-    renderDynamicUI(gameMins, handsOff);
-    startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, gameMins, speed, handsOff);
+    currentDynamicSpeed = speed;
+    currentTransientHandsOff = handsOff;
+    currentTransientGameMins = gameMins;
+    renderDynamicUI(infMode ? '∞' : gameMins, handsOff, infMode);
+    startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, gameMins, speed, handsOff, infMode);
   }
 }
 
@@ -600,11 +628,12 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc) {
 }
 
 // ══════════════════════════════════════════════
-// Dynamic Simulation (FILLED graphs + 5-min projection)
+// Dynamic Simulation (FILLED + projection + infinite mode)
 // ══════════════════════════════════════════════
-function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff) {
+function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff, infMode = false) {
+  dynamicSimRunning = true;
   let step = 0;
-  let currentPower = powers[0];
+  let currentPower = powers[0] || (SNAPSHOT.aprm / 100.0);
 
   const sfAt = (xen, curPwr) => {
     const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
@@ -684,16 +713,18 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
   const gameSecPerTick = (tickRateMs / 1000) * GAME_SECONDS_PER_REAL_SECOND * speed;
 
   liveInterval = setInterval(() => {
-    if (step >= powers.length) {
+    if (!infMode && step >= powers.length) {
       clearInterval(liveInterval);
+      dynamicSimRunning = false;
       document.getElementById('liveClock').textContent = "COMPLETE";
       return;
     }
+    if (stopwatchStopped) return;
 
     const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
     for (let i = 0; i < stepsToSimulate; i++) {
-      if (step >= powers.length) break;
-      currentPower = powers[step];
+      if (!infMode && step >= powers.length) break;
+      currentPower = infMode ? (SNAPSHOT.aprm / 100.0) : powers[step];
       iodine += currentPower * GAME_SCALING;
       const decay = iodine * GAME_SCALING;
       iodine -= decay;
@@ -719,7 +750,9 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     const rate = (currentPower * 100) / period;
     const currentGameMin = step / 60;
 
-    document.getElementById('liveClock').textContent = `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
+    document.getElementById('liveClock').textContent = infMode
+      ? `${currentGameMin.toFixed(1)} game-min (∞ running)`
+      : `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
     document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
     document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
 
@@ -732,6 +765,7 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rateEl.style.color = 'var(--muted)';
     }
 
+    // 5-min future projection
     projIodine.length = 0; projXenon.length = 0; projPeriod.length = 0;
     projIodine.push(...Array(iodineData.length - 1).fill(null));
     projXenon.push(...Array(xenonData.length - 1).fill(null));
@@ -760,15 +794,29 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
 }
 
 // ══════════════════════════════════════════════
+// Stop Stopwatch
+// ══════════════════════════════════════════════
+function stopStopwatch() {
+  stopwatchStopped = true;
+  if (liveInterval) { clearInterval(liveInterval); liveInterval = null; }
+  dynamicSimRunning = false;
+  const clock = document.getElementById('liveClock');
+  if (clock) clock.textContent = "STOPPED BY USER";
+  const btn = document.getElementById('stopWatchBtn');
+  if (btn) { btn.textContent = '⏹ Stopped'; btn.disabled = true; }
+}
+
+// ══════════════════════════════════════════════
 // Result Rendering
 // ══════════════════════════════════════════════
-function renderDynamicUI(totalMins, handsOff) {
+function renderDynamicUI(totalMins, handsOff, infMode) {
   const container = document.getElementById('transientResults');
+  const totalStr = infMode ? '∞ (until stopped)' : `${totalMins.toFixed ? totalMins.toFixed(1) : totalMins} game-min`;
   container.innerHTML = `
     <div class="panel" style="border-color: var(--accent);">
       <h2>Live Dynamic Simulation</h2>
       ${handsOff ? '<div style="color:var(--purple);font-size:0.8rem;margin-bottom:10px;">HANDS-OFF MODE</div>' : ''}
-      <div class="live-clock" id="liveClock">0.0 / ${totalMins.toFixed(1)} game-min</div>
+      <div class="live-clock" id="liveClock">0.0 / ${totalStr}</div>
       <div class="live-stats">
         <div class="live-stat-box"><div class="label" style="font-size:0.75rem;color:var(--muted);">APRM</div><div class="val" id="liveAPRM" style="color:var(--accent);">-</div></div>
         <div class="live-stat-box"><div class="label" style="font-size:0.75rem;color:var(--muted);">Reactor Period</div><div class="val" id="livePeriod" style="color:var(--yellow);">-</div></div>
@@ -778,6 +826,7 @@ function renderDynamicUI(totalMins, handsOff) {
       <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div><div class="graph-container"><canvas id="liveChartXenon"></canvas></div>
       <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s) (Capped at ±200s)</div><div class="graph-container"><canvas id="liveChartPeriod"></canvas></div>
       <div class="btn-row" style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 16px;">
+        <button id="stopWatchBtn" onclick="stopStopwatch()" style="background:var(--red);color:white;">⏹ Stop Stopwatch</button>
         <button class="secondary" style="border-color: var(--red); color: var(--red);" onclick="resetAll()">🔄 Reset</button>
       </div>
     </div>
@@ -1085,14 +1134,18 @@ async function loadServerState(jobId, unit = 'Unit1') {
 
     updatePreviews();
 
-    // 3. Recalculate silently without switching tabs or scrolling
+    // 3. Recalculate silently without switching tabs
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
+    // 4. If dynamic transient running, refresh its data too
+    if (dynamicSimRunning) {
+      refreshTransientFromLive();
+    }
+
     lastUpdatedAt = Date.now();
 
-    // DO NOT call switchInputMode('manual') here — stay on Auto Input tab
     if (status) {
       status.textContent = isAutoRefresh
         ? `🔄 Live updated ${unit} (Job ID: ${jobId})`
@@ -1106,6 +1159,42 @@ async function loadServerState(jobId, unit = 'Unit1') {
       status.style.color = 'var(--red)';
     }
   }
+}
+
+function refreshTransientFromLive() {
+  if (!dynamicSimRunning) return;
+  if (liveInterval) { clearInterval(liveInterval); liveInterval = null; }
+  activeCharts.forEach(c => c.destroy());
+  activeCharts = [];
+  stopwatchStopped = false;
+  dynamicSimRunning = false;
+
+  const infMode = document.getElementById('infiniteMode')?.checked || false;
+  const nSteps = infMode ? 0 : Math.floor(currentTransientGameMins * 60);
+  let powers = [];
+  if (currentTransientHandsOff) {
+    for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
+  } else {
+    const rows = document.querySelectorAll('.schedule-row');
+    if (rows.length > 0) {
+      rows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        const mins = parseFloat(inputs[0].value);
+        const pct = parseFloat(inputs[1].value);
+        if (!isNaN(mins) && !isNaN(pct)) {
+          const s = Math.floor(mins * 60);
+          for (let i = 0; i < s; i++) powers.push(pct / 100.0);
+        }
+      });
+    }
+    if (powers.length === 0 && !infMode) {
+      for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
+    }
+  }
+
+  const iodine01 = (getVal('iodine') || 0) / 100.0;
+  renderDynamicUI(infMode ? '∞' : currentTransientGameMins, currentTransientHandsOff, infMode);
+  startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, currentTransientGameMins, currentDynamicSpeed, currentTransientHandsOff, infMode);
 }
 
 // ══════════════════════════════════════════════
