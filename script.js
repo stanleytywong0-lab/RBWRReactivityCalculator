@@ -652,6 +652,7 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
   simIodineData = [];
   simXenonData = [];
   simPeriodData = [];
+  let lastGraphUpdate = Date.now();
 
   const sfAt = (xen, curPwr) => {
     const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
@@ -748,16 +749,17 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       simIodine = Math.max(0, Math.min(1, simIodine));
       simXenon = Math.max(0, Math.min(1, simXenon));
 
-      const currentGameMin = simStep / 60;
-      if (simLabels.length === 0 || currentGameMin >= parseFloat(simLabels[simLabels.length - 1]) + 0.1) {
+      // Push a new data point to the graph exactly every 5 real seconds
+      const now = Date.now();
+      if (now - lastGraphUpdate >= 5000) { 
+        const currentGameMin = simStep / 60;
         simLabels.push(currentGameMin.toFixed(1));
         simIodineData.push(simIodine * 100);
         simXenonData.push(simXenon * 100);
         const sf = sfAt(simXenon, currentPower);
         simPeriodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
+        lastGraphUpdate = now;
       }
-      simStep++;
-    }
 
     const currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : (simPowers[simStep - 1] || 0);
     const sf = sfAt(simXenon, currentPower);
