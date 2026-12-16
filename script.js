@@ -1350,8 +1350,23 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     
     const fuelInput = document.getElementById('fuel');
+    const currentFuelVal = parseFloat(fuelInput.value);
+
     if (!lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        fuelInput.value = data.EstimatedFuel.toFixed(2);
+        // ✅ FUEL GUARD: Prevent API glitch from resetting fuel to 100%
+        // If the API sends 100, but our calculator shows less than 99%, ignore it.
+        if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
+            console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
+            
+            // Flash a warning in the status box so you know it happened
+            const statusEl = document.getElementById('serverStatus');
+            if (statusEl) {
+                statusEl.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`;
+                statusEl.style.color = 'var(--yellow)';
+            }
+        } else {
+            fuelInput.value = data.EstimatedFuel.toFixed(2);
+        }
     }
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
