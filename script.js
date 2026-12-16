@@ -38,7 +38,6 @@ let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, 
 let fuelBurnEnabled = false;
 let fuelBurnInterval = null;
 let fuelBurnMultiplier = 0.54; // Default from API
-let lastFuelBurnTime = null;
 
 // Global sim state (for graph continuity)
 let simIodine = 0, simXenon = 0, simStep = 0;
@@ -81,7 +80,7 @@ function switchInputMode(mode) {
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     stopLiveUpdates();
-    stopFuelBurnSimulation(); // ✅ Stop fuel burn when leaving auto mode
+    stopFuelBurnSimulation();
   } else {
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
@@ -93,7 +92,7 @@ function switchInputMode(mode) {
 }
 
 // ══════════════════════════════════════════════
-// Field Lock System
+// Field Lock System & Type Override
 // ══════════════════════════════════════════════
 function toggleFieldLock(field) {
   lockedFields[field] = !lockedFields[field];
@@ -118,71 +117,19 @@ function toggleFieldLock(field) {
       card.classList.remove('locked');
     }
   }
-}
 
-function toggleFieldLock(field) {
-  lockedFields[field] = !lockedFields[field];
-  const btn = document.getElementById(`lockBtn_${field}`);
-  const card = document.getElementById(`cardContainer_${field}`);
-  const editInput = document.getElementById(`edit_${field}`);
-  
-  if (btn) {
-    btn.textContent = lockedFields[field] ? '🔒' : '🔓';
-    btn.title = lockedFields[field] ? 'Locked: Manual Input Active' : 'Unlocked: Syncing with API';
-  }
-  
-  if (card) {
-    if (lockedFields[field]) {
-      card.classList.add('locked');
-      const currentVal = document.getElementById(field).value;
-      if (editInput) {
-        editInput.value = currentVal;
-        editInput.focus();
-      }
-    } else {
-      card.classList.remove('locked');
-    }
-  }
-
-  // ✅ NEW LOGIC: Show/Hide Fuel Burn button based on Fuel lock state
+  // Show/Hide Fuel Burn button based on Fuel lock state
   if (field === 'fuel') {
     const burnContainer = document.getElementById('fuelBurnContainer');
     if (burnContainer) {
       if (lockedFields.fuel) {
-        // User locked fuel -> Show the burn simulation button
         burnContainer.style.display = 'flex'; 
       } else {
-        // User unlocked fuel -> Hide the button and stop simulation if it was running
         burnContainer.style.display = 'none'; 
         if (fuelBurnEnabled) {
-          toggleFuelBurn(); // Automatically turns it OFF
+          toggleFuelBurn();
         }
       }
-    }
-  }
-}
-
-function applyTypeOverride() {
-  const override = document.getElementById('autoTypeOverride').value;
-  if (override === 'Auto') {
-    // Re-run the auto-detect by reloading the current server
-    if (currentLiveJobId) loadServerState(currentLiveJobId, currentLiveUnit, true);
-  } else {
-    // Force the type immediately
-    document.getElementById('reactorType').value = override;
-    onReactorTypeChange();
-    updatePreviews();
-    isLiveRefresh = true;
-    calculateSnapshot();
-    isLiveRefresh = false;
-
-    const typeEl = document.getElementById('liveDetectedType');
-    if (typeEl) {
-      typeEl.textContent = `Detected Reactor Type: ${override} (Forced)`;
-      if (override === 'RBMK') typeEl.style.color = 'var(--red)';
-      else if (override === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
-      else if (override === 'Stable') typeEl.style.color = 'var(--green)';
-      else typeEl.style.color = 'var(--accent)';
     }
   }
 }
@@ -200,6 +147,29 @@ function applyCardEdit(field) {
   isLiveRefresh = true; 
   calculateSnapshot();
   isLiveRefresh = false;
+}
+
+function applyTypeOverride() {
+  const override = document.getElementById('autoTypeOverride').value;
+  if (override === 'Auto') {
+    if (currentLiveJobId) loadServerState(currentLiveJobId, currentLiveUnit, true);
+  } else {
+    document.getElementById('reactorType').value = override;
+    onReactorTypeChange();
+    updatePreviews();
+    isLiveRefresh = true;
+    calculateSnapshot();
+    isLiveRefresh = false;
+
+    const typeEl = document.getElementById('liveDetectedType');
+    if (typeEl) {
+      typeEl.textContent = `Detected Reactor Type: ${override} (Forced)`;
+      if (override === 'RBMK') typeEl.style.color = 'var(--red)';
+      else if (override === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
+      else if (override === 'Stable') typeEl.style.color = 'var(--green)';
+      else typeEl.style.color = 'var(--accent)';
+    }
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -227,7 +197,7 @@ function toggleFuelBurn() {
 function startFuelBurnSimulation() {
   fuelBurnInterval = setInterval(() => {
     simulateFuelBurn();
-  }, 1000); // Updates every 1 real second
+  }, 1000);
 }
 
 function stopFuelBurnSimulation() {
@@ -235,11 +205,9 @@ function stopFuelBurnSimulation() {
     clearInterval(fuelBurnInterval);
     fuelBurnInterval = null;
   }
-  lastFuelBurnTime = null;
 }
 
 function simulateFuelBurn() {
-  // Respect lock
   if (lockedFields.fuel) return;
   
   const fuelInput = document.getElementById('fuel');
@@ -251,19 +219,8 @@ function simulateFuelBurn() {
   if (isNaN(currentFuel) || isNaN(currentAPRM)) return;
   if (currentFuel <= 0) return;
   
-  // CORRECTED MATH BASED ON SCREENSHOT:
-  // The JSON value (0.36) is the "Effective Burn Factor" at current APRM.
-  // Formula derived from screenshot: Burn Rate (%/hr) = JSON_Value * (100 / 11).
-  // To get per-second rate: Divide by 3600.
-  
-  // 1. Calculate Effective Burn Factor based on current APRM and Default Multiplier (0.54)
-  // We use 0.54 as base because the JSON shows 0.36 is just 0.54 scaled by 66% APRM.
   const baseMultiplier = 0.54; 
   const effectiveBurnFactor = baseMultiplier * (currentAPRM / 100);
-  
-  // 2. Convert to Real-Time % per Second
-  // (Factor * 100/11) gives %/hr. Divide by 3600 gives %/sec.
-  // Simplified constant: 100 / (11 * 3600) ≈ 0.002525
   const burnPerRealSecond = effectiveBurnFactor * (100 / 11) / 3600;
   
   currentFuel -= burnPerRealSecond;
@@ -271,7 +228,6 @@ function simulateFuelBurn() {
   
   fuelInput.value = currentFuel.toFixed(2);
   
-  // Update card display
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
   
@@ -280,7 +236,6 @@ function simulateFuelBurn() {
   calculateSnapshot();
   isLiveRefresh = false;
   
-  // Update burn rate display (show per hour to match game UI)
   const burnRatePerHour = effectiveBurnFactor * (100 / 11);
   const burnInfo = document.getElementById('fuelBurnInfo');
   if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (real time)`;
@@ -288,12 +243,6 @@ function simulateFuelBurn() {
 
 function updateFuelBurnMultiplier(newMultiplier) {
   fuelBurnMultiplier = newMultiplier;
-  if (fuelBurnEnabled) {
-    const aprm = parseFloat(document.getElementById('aprm').value) || 0;
-    const burnRate = (aprm / 100) * fuelBurnMultiplier;
-    const burnInfo = document.getElementById('fuelBurnInfo');
-    if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
-  }
 }
 
 // ══════════════════════════════════════════════
@@ -1371,7 +1320,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // ✅ Capture Fuel Burn multiplier from API
     if (data['Fuel Burn (default 0.54)'] !== null && data['Fuel Burn (default 0.54)'] !== undefined) {
       updateFuelBurnMultiplier(data['Fuel Burn (default 0.54)']);
     }
@@ -1430,9 +1378,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     }
 
     // ══════════════════════════════════════════════
-    // Detect Reactor Type (Improved Logic)
-    // ══════════════════════════════════════════════
-    // ══════════════════════════════════════════════
     // Detect Reactor Type (With Manual Override)
     // ══════════════════════════════════════════════
     const recirc1 = data.Recirc1 || 0;
@@ -1441,10 +1386,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     let detectedType = 'Classic';
 
     if (override !== 'Auto') {
-      // User manually selected a type in the dropdown
       detectedType = override;
     } else {
-      // Auto-detection logic
       if (recirc1 === 0 && recirc2 === 0) {
         detectedType = 'Self-Circulating';
       } else if (recirc1 > 80 || recirc2 > 80) {
@@ -1456,22 +1399,48 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       }
     }
 
-    // Update the hidden manual dropdown (so the math engine uses it)
     document.getElementById('reactorType').value = detectedType;
     onReactorTypeChange();
 
-    // Update the Live Sync Type Display
     const typeEl = document.getElementById('liveDetectedType');
     if (typeEl) {
       const suffix = override !== 'Auto' ? ' (Forced)' : '';
       typeEl.textContent = `Detected Reactor Type: ${detectedType}${suffix}`;
       
-      // Color coding
       if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
       else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
       else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
       else typeEl.style.color = 'var(--accent)';
     }
+
+    updatePreviews();
+    isLiveRefresh = true;
+    calculateSnapshot();
+    isLiveRefresh = false;
+
+    if (dynamicSimRunning) {
+      simIodine = (data.Iodine * 100) / 100.0;
+      simXenon = (data.Xenon * 100) / 100.0;
+    } else if (staticTransientActive) {
+      reRunStaticTransient();
+    }
+
+    lastUpdatedAt = Date.now();
+
+    if (status && !silent) {
+      status.textContent = isAutoRefresh
+        ? `🔄 Live updated ${unit} (Job ID: ${jobId})`
+        : `✅ Loaded ${unit} from Job ID: ${jobId}`;
+      status.style.color = 'var(--green)';
+    }
+  } catch (error) {
+    console.error('Load error:', error);
+    if (status && !silent) {
+      status.textContent = `❌ Failed: ${error.message}`;
+      status.style.color = 'var(--red)';
+    }
+  }
+}
 
 // ══════════════════════════════════════════════
 // Live Auto-Update Toggle
@@ -1512,7 +1481,7 @@ function stopLiveUpdates() {
   liveUpdateActive = false;
   if (liveUpdateInterval) { clearInterval(liveUpdateInterval); liveUpdateInterval = null; }
   if (lastUpdatedInterval) { clearInterval(lastUpdatedInterval); lastUpdatedInterval = null; }
-  stopFuelBurnSimulation(); // ✅ Stop fuel burn when live updates stop
+  stopFuelBurnSimulation();
   const btn = document.getElementById('liveToggleBtn');
   if (btn) {
     btn.textContent = '🔄 Live Updates: OFF';
