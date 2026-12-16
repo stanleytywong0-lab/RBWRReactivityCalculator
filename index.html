@@ -10,6 +10,7 @@
 <body>
 <div class="container">
 
+  <!-- ═══════ SAVE BANNER ═══════ -->
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
@@ -23,6 +24,7 @@
     </div>
   </div>
 
+  <!-- ═══════ HEADER ═══════ -->
   <header>
     <h1>⚛ RBWR Reactivity Calculator</h1>
     <p>Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec</p>
@@ -104,8 +106,8 @@
     <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
 
-      <!-- 5 Live Data Cards (FIXED GRID) -->
-      <div id="liveDataCards" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px;">
+      <!-- Row 1: 5 Live Data Cards -->
+      <div id="liveDataCards">
         <div class="live-data-card" id="cardContainer_aprm">
           <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm">🔓</button></div>
           <div class="value" id="cardAPRM">—</div>
@@ -138,15 +140,13 @@
         </div>
       </div>
 
-      <!-- Detected Reactor Type (FULL WIDTH) -->
-      <div id="liveDetectedType" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 10px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.95rem; color: var(--accent);">
-        Detected Reactor Type: —
-      </div>
+      <!-- Row 2: Detected Reactor Type (FULL WIDTH) -->
+      <div id="liveDetectedType">Detected Reactor Type: —</div>
 
-      <!-- Missing Data Warning -->
+      <!-- Row 3: Missing Data Warning (FULL WIDTH) -->
       <div id="liveDataWarning"></div>
 
-      <!-- Row 1: Fetch Server + Dropdown -->
+      <!-- Row 4: Fetch Server + Dropdown -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap;">📡 Refresh Server List</button>
         <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
@@ -154,7 +154,7 @@
         </select>
       </div>
 
-      <!-- Row 2: Unit Selector + Load Button -->
+      <!-- Row 5: Unit Selector + Load Button -->
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
@@ -162,56 +162,23 @@
         <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
 
-      <!-- Row 3: Live Updates Toggle + Fuel Burn -->
+      <!-- Row 6: Live Updates Toggle + Last Updated -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="liveToggleBtn" onclick="toggleLiveUpdates()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔄 Live Updates: OFF</button>
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
-      <!-- Fuel Auto-Burn (Hidden by default) -->
+      <!-- Row 7: Fuel Auto-Burn (Hidden by default, shown when Fuel is locked) -->
       <div id="fuelBurnContainer" style="display: none; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
         <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
       </div>
 
-      <!-- Status Message -->
+      <!-- Row 8: Status Message -->
       <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px; margin-bottom: 16px;"></div>
 
-      <!-- Back Button (CENTERED) -->
+      <!-- Row 9: Back Button (CENTERED) -->
       <div style="text-align: center;">
-        <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
-      </div>
-    </div>
-    
-      <!-- Detected Reactor Type Display -->
-      <div id="liveDetectedType">Detected Reactor Type: —</div>
-
-      <!-- Missing Data Warning Box -->
-      <div id="liveDataWarning"></div>
-
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
-        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
-        <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
-          <option value="">-- Select a Server --</option>
-        </select>
-      </div>
-
-      <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-        <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
-        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
-        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
-        <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
-      </div>
-
-      <!-- Live Auto-Update Toggle -->
-      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-        <button id="liveToggleBtn" onclick="toggleLiveUpdates()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔄 Live Updates: OFF</button>
-        <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
-      </div>
-
-      <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px;"></div>
-
-      <div style="margin-top: 16px; text-align: center;">
         <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
       </div>
     </div>
@@ -352,6 +319,7 @@
   <!-- ═══════ TRANSIENT RESULTS ═══════ -->
   <div class="results" id="transientResults"></div>
 
+  <!-- ═══════ FOOTER ═══════ -->
   <footer>
     RBWR Reactivity Calculator · Simplified reactor physics for games · All values are game-tuned
   </footer>
