@@ -13,10 +13,6 @@ const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 // ══════════════════════════════════════════════
 // State flags
 // ══════════════════════════════════════════════
-let fuelBurnEnabled = false;
-let fuelBurnInterval = null;
-let fuelBurnMultiplier = 0.54; // Default from API
-let lastFuelBurnTime = null;
 let liveUpdateInterval = null;
 let liveUpdateActive = false;
 let lastUpdatedAt = null;
@@ -38,6 +34,13 @@ let staticTransientHandsOff = true;
 
 let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
 
+// Fuel Auto-Burn State
+let fuelBurnEnabled = false;
+let fuelBurnInterval = null;
+let fuelBurnMultiplier = 0.54; // Default from API
+let lastFuelBurnTime = null;
+
+// Global sim state (for graph continuity)
 let simIodine = 0, simXenon = 0, simStep = 0;
 let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
 let simChartI = null, simChartX = null, simChartP = null;
@@ -78,6 +81,7 @@ function switchInputMode(mode) {
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     stopLiveUpdates();
+    stopFuelBurnSimulation(); // ✅ Stop fuel burn when leaving auto mode
   } else {
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
@@ -97,24 +101,38 @@ function toggleFieldLock(field) {
   const card = document.getElementById(`cardContainer_${field}`);
   const editInput = document.getElementById(`edit_${field}`);
   
-  // Toggle Icon
   if (btn) {
     btn.textContent = lockedFields[field] ? '🔒' : '🔓';
     btn.title = lockedFields[field] ? 'Locked: Manual Input Active' : 'Unlocked: Syncing with API';
   }
   
-  // Toggle UI State
   if (card) {
     if (lockedFields[field]) {
       card.classList.add('locked');
-      // Pre-fill the input with the current manual value so the user sees what's there
       const currentVal = document.getElementById(field).value;
-      editInput.value = currentVal;
-      editInput.focus(); // Auto-focus for quick typing
+      if (editInput) {
+        editInput.value = currentVal;
+        editInput.focus();
+      }
     } else {
       card.classList.remove('locked');
     }
   }
+}
+
+function applyCardEdit(field) {
+  const editInput = document.getElementById(`edit_${field}`);
+  const mainInput = document.getElementById(field);
+  let val = parseFloat(editInput.value);
+  
+  if (isNaN(val)) return;
+
+  mainInput.value = val;
+  updatePreviews();
+  
+  isLiveRefresh = true; 
+  calculateSnapshot();
+  isLiveRefresh = false;
 }
 
 // ══════════════════════════════════════════════
@@ -140,10 +158,9 @@ function toggleFuelBurn() {
 }
 
 function startFuelBurnSimulation() {
-  // Update every 1 real second (game runs at ~5.45x speed, so 1 real sec = 5.45 game sec)
   fuelBurnInterval = setInterval(() => {
     simulateFuelBurn();
-  }, 1000);
+  }, 1000); // Updates every 1 real second
 }
 
 function stopFuelBurnSimulation() {
@@ -155,7 +172,7 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  // Only burn if fuel is NOT locked
+  // Respect lock
   if (lockedFields.fuel) return;
   
   const fuelInput = document.getElementById('fuel');
@@ -165,23 +182,21 @@ function simulateFuelBurn() {
   let currentAPRM = parseFloat(aprmInput.value);
   
   if (isNaN(currentFuel) || isNaN(currentAPRM)) return;
-  if (currentFuel <= 0) return; // Can't burn below 0
+  if (currentFuel <= 0) return;
   
-  // Calculate fuel burn: (APRM / 100) × Multiplier × Time
-  // Time is 1 second (real time), but game runs at 60/11 = 5.45x speed
-  const gameTimeMultiplier = 60 / 11; // ~5.45
+  // Game runs at ~5.45x real time speed
+  const gameTimeMultiplier = 60 / 11; 
   const fuelBurned = (currentAPRM / 100) * fuelBurnMultiplier * gameTimeMultiplier;
   
   currentFuel -= fuelBurned;
-  currentFuel = Math.max(0, currentFuel); // Don't go below 0
+  currentFuel = Math.max(0, currentFuel);
   
-  // Update the fuel input
   fuelInput.value = currentFuel.toFixed(2);
   
-  // Update the card display
-  document.getElementById('cardFuel').textContent = currentFuel.toFixed(2) + '%';
+  // Update card display
+  const cardFuel = document.getElementById('cardFuel');
+  if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
   
-  // Update previews and recalculate
   updatePreviews();
   isLiveRefresh = true;
   calculateSnapshot();
@@ -189,7 +204,8 @@ function simulateFuelBurn() {
   
   // Update burn rate display
   const burnRate = (currentAPRM / 100) * fuelBurnMultiplier;
-  document.getElementById('fuelBurnInfo').textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
+  const burnInfo = document.getElementById('fuelBurnInfo');
+  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
@@ -197,29 +213,9 @@ function updateFuelBurnMultiplier(newMultiplier) {
   if (fuelBurnEnabled) {
     const aprm = parseFloat(document.getElementById('aprm').value) || 0;
     const burnRate = (aprm / 100) * fuelBurnMultiplier;
-    document.getElementById('fuelBurnInfo').textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
+    const burnInfo = document.getElementById('fuelBurnInfo');
+    if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
   }
-}
-
-function applyCardEdit(field) {
-  const editInput = document.getElementById(`edit_${field}`);
-  const mainInput = document.getElementById(field); // e.g., #aprm, #fuel
-  let val = parseFloat(editInput.value);
-  
-  if (isNaN(val)) return; // Do nothing if invalid
-
-  // 1. Update the main manual input
-  mainInput.value = val;
-  
-  // 2. Update Previews (Density, Void Coeff, etc.)
-  updatePreviews();
-  
-  // 3. Recalculate Snapshot immediately
-  // We set isLiveRefresh to true to prevent the page from scrolling down 
-  // while the user is trying to type in the card.
-  isLiveRefresh = true; 
-  calculateSnapshot();
-  isLiveRefresh = false;
 }
 
 // ══════════════════════════════════════════════
@@ -359,6 +355,7 @@ function resetAll() {
   document.getElementById('saveBanner').style.display = 'none';
 
   stopLiveUpdates();
+  stopFuelBurnSimulation();
   if (liveInterval) clearInterval(liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
@@ -1296,6 +1293,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
+    // ✅ Capture Fuel Burn multiplier from API
+    if (data['Fuel Burn (default 0.54)'] !== null && data['Fuel Burn (default 0.54)'] !== undefined) {
+      updateFuelBurnMultiplier(data['Fuel Burn (default 0.54)']);
+    }
+
     const aprmNow = data.APRM;
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     previousAPRM = aprmNow;
@@ -1433,6 +1435,7 @@ function stopLiveUpdates() {
   liveUpdateActive = false;
   if (liveUpdateInterval) { clearInterval(liveUpdateInterval); liveUpdateInterval = null; }
   if (lastUpdatedInterval) { clearInterval(lastUpdatedInterval); lastUpdatedInterval = null; }
+  stopFuelBurnSimulation(); // ✅ Stop fuel burn when live updates stop
   const btn = document.getElementById('liveToggleBtn');
   if (btn) {
     btn.textContent = '🔄 Live Updates: OFF';
