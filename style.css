@@ -326,3 +326,39 @@ footer {
   #liveDataCards { grid-template-columns: repeat(2, 1fr) !important; }
   .live-data-card .value { font-size: 1rem; }
 }
+
+/* Edit-in-Place Input Styles */
+.card-edit {
+  display: none; /* Hidden by default */
+  width: 90%;
+  margin: 5px auto;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  text-align: center;
+  font-family: 'Consolas', monospace;
+  font-size: 1.1rem;
+  padding: 6px;
+  border-radius: 4px;
+  outline: none;
+}
+
+.card-edit:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 5px rgba(62, 207, 142, 0.3);
+}
+
+/* When card is locked, hide text and show input */
+.live-data-card.locked .value {
+  display: none;
+}
+
+.live-data-card.locked .card-edit {
+  display: block;
+}
+
+/* Make the locked card look active */
+.live-data-card.locked {
+  border-color: var(--yellow);
+  background: rgba(240, 180, 41, 0.05);
+}
