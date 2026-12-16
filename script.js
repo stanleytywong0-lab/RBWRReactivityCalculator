@@ -20,7 +20,7 @@ let lastUpdatedInterval = null;
 let previousAPRM = null;
 let currentLiveJobId = null;
 let currentLiveUnit = 'Unit1';
-let isLiveRefresh = false; // prevents scroll on auto-refresh
+let isLiveRefresh = false;
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -40,7 +40,7 @@ function validateRange(value, min, max, name) {
 }
 
 // ══════════════════════════════════════════════
-// UI Mode Toggle
+// UI Mode Toggle (does NOT jump on live refresh)
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
   const manualSection = document.getElementById('manualInputSection');
@@ -432,6 +432,7 @@ function calculateSnapshot() {
     buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
 
   document.getElementById('snapshotPanel').classList.add('visible');
+
   if (!isLiveRefresh) {
     document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
   }
@@ -599,7 +600,7 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc) {
 }
 
 // ══════════════════════════════════════════════
-// Dynamic Simulation (with FILLED graphs + projection)
+// Dynamic Simulation (FILLED graphs + 5-min projection)
 // ══════════════════════════════════════════════
 function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff) {
   let step = 0;
@@ -626,7 +627,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
   const labels = [];
   const iodineData = [], xenonData = [], periodData = [];
   const projIodine = [], projXenon = [], projPeriod = [];
-  const projLabels = [];
 
   const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
   const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
@@ -642,7 +642,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     }
   });
 
-  // FIXED: fill: true + backgroundColor for all datasets
   const chartI = new Chart(ctxIodine, {
     type: 'line',
     data: {
@@ -733,7 +732,7 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rateEl.style.color = 'var(--muted)';
     }
 
-    // Future Projection: extend dashed lines 5 game-minutes forward
+    // Future projection (5 game-min dashed)
     projIodine.length = 0; projXenon.length = 0; projPeriod.length = 0;
     projIodine.push(...Array(iodineData.length - 1).fill(null));
     projXenon.push(...Array(xenonData.length - 1).fill(null));
@@ -1032,7 +1031,12 @@ function loadSelectedServer() {
 
 async function loadServerState(jobId, unit = 'Unit1') {
   const status = document.getElementById('serverStatus');
-  if(status) { status.textContent = 'Loading server state...'; status.style.color = 'var(--muted)'; }
+  const isAutoRefresh = liveUpdateActive;
+
+  if (!isAutoRefresh && status) {
+    status.textContent = 'Loading server state...';
+    status.style.color = 'var(--muted)';
+  }
 
   try {
     const response = await fetch(LIVE_API_URL);
@@ -1043,9 +1047,9 @@ async function loadServerState(jobId, unit = 'Unit1') {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // Update 5 Live Data Cards
+    // 1. Update 5 Live Data Cards
     const aprmNow = data.APRM;
-    const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 10 : null; // %/s
+    const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 10 : null;
     previousAPRM = aprmNow;
 
     document.getElementById('cardAPRM').textContent = aprmNow.toFixed(2) + '%';
@@ -1061,7 +1065,7 @@ async function loadServerState(jobId, unit = 'Unit1') {
     document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // Auto-fill calculator inputs
+    // 2. Auto-fill calculator inputs
     document.getElementById('aprm').value = data.APRM.toFixed(2);
     document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
@@ -1081,17 +1085,32 @@ async function loadServerState(jobId, unit = 'Unit1') {
     onReactorTypeChange();
 
     updatePreviews();
+
+    // 3. Recalculate silently without forcing page switch/scroll
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
-    switchInputMode('manual');
-
     lastUpdatedAt = Date.now();
-    if(status) { status.textContent = `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
+
+    // ONLY switch to manual when the user clicks "Load & Calculate" manually,
+    // NOT during periodic live refreshes.
+    if (!isAutoRefresh) {
+      switchInputMode('manual');
+      if (status) {
+        status.textContent = `✅ Loaded ${unit} from Job ID: ${jobId}`;
+        status.style.color = 'var(--green)';
+      }
+    } else if (status) {
+      status.textContent = `🔄 Live updated ${unit} (Job ID: ${jobId})`;
+      status.style.color = 'var(--green)';
+    }
   } catch (error) {
     console.error('Load error:', error);
-    if(status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
+    if (status) {
+      status.textContent = `❌ Failed: ${error.message}`;
+      status.style.color = 'var(--red)';
+    }
   }
 }
 
@@ -1118,12 +1137,10 @@ function startLiveUpdates() {
   btn.style.color = 'white';
   btn.style.borderColor = 'var(--green)';
 
-  // Refresh every 10s
   liveUpdateInterval = setInterval(() => {
     loadServerState(currentLiveJobId, currentLiveUnit);
   }, 10000);
 
-  // Countdown indicator every 1s
   lastUpdatedInterval = setInterval(() => {
     if (lastUpdatedAt) {
       const elapsed = Math.floor((Date.now() - lastUpdatedAt) / 1000);
