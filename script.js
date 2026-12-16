@@ -478,10 +478,17 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
     sf += (7100 - pressure) * 0.0002;
   } else if (type === 'Self-Circulating') {
     sf += (pressure - 7100) * 0.0001;
+    
+    // ✅ NEW: Natural Circulation Decay (Matches game's -0.020%/s drop)
+    // The less recirculation you have, the more voids accumulate, dropping reactivity.
+    // At 0% recirc, this subtracts ~0.00025 from sf, causing the slow power drop.
+    const natCircPenalty = (1.0 - (recirc / 100.0)) * 0.00025;
+    sf -= natCircPenalty;
+    
   } else if (type === 'Stable') {
     sf += (pressure - 7100) * 0.00005;
   }
-
+  
   return Math.max(0.0001, sf);
 }
 
