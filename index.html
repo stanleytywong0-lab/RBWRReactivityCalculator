@@ -154,11 +154,24 @@
         </select>
       </div>
 
-      <!-- Row 5: Unit Selector + Load Button -->
+      <!-- Row 5: Unit Selector + Force Type Override + Load Button -->
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
+
+        <!-- Force Type Override Dropdown -->
+        <div style="margin-left: 20px; display: flex; align-items: center; gap: 8px;">
+          <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Force Type:</label>
+          <select id="autoTypeOverride" onchange="applyTypeOverride()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; cursor: pointer;">
+            <option value="Auto">Auto Detect</option>
+            <option value="Classic">Classic</option>
+            <option value="Stable">Stable</option>
+            <option value="Self-Circulating">Self-Circulating</option>
+            <option value="RBMK">RBMK</option>
+          </select>
+        </div>
+
         <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
 
