@@ -71,6 +71,14 @@ header p {
   letter-spacing: 0.5px;
 }
 
+.panel h3 {
+  font-size: 0.95rem;
+  color: var(--accent);
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -140,6 +148,11 @@ button:hover {
 
 button:active {
   transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 button.secondary {
@@ -489,14 +502,23 @@ table.log tr:hover td {
   font-family: 'Consolas', monospace;
 }
 
-/* Live Data Cards */
+/* ══════════════════════════════════════════════
+   Live Data Cards (Auto Input)
+   ══════════════════════════════════════════════ */
+#liveDataCards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 .live-data-card {
   background: var(--panel-2);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 12px 8px;
   text-align: center;
-  transition: border-color 0.3s;
+  transition: border-color 0.2s, background 0.2s;
 }
 
 .live-data-card:hover {
@@ -508,22 +530,105 @@ table.log tr:hover td {
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.live-data-card .label button {
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-size: 0.9rem;
+  padding: 0 2px;
+  line-height: 1;
+  opacity: 0.85;
+  transition: opacity 0.2s, transform 0.1s;
+}
+
+.live-data-card .label button:hover {
+  opacity: 1;
+  transform: scale(1.15);
 }
 
 .live-data-card .value {
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   font-weight: bold;
   font-family: 'Consolas', monospace;
   color: var(--accent);
+  line-height: 1.2;
 }
 
 .live-data-card .sub {
   font-size: 0.7rem;
   font-family: 'Consolas', monospace;
-  margin-top: 2px;
+  color: var(--muted);
+  margin-top: 4px;
   min-height: 1em;
+}
+
+/* ══════════════════════════════════════════════
+   Detected Reactor Type Display
+   ══════════════════════════════════════════════ */
+#liveDetectedType {
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 15px;
+  padding: 10px;
+  background: var(--panel-2);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 0.95rem;
+  color: var(--accent);
+  transition: color 0.3s;
+}
+
+/* ══════════════════════════════════════════════
+   Missing Data Warning
+   ══════════════════════════════════════════════ */
+#liveDataWarning {
+  display: none;
+  background: rgba(240, 180, 41, 0.15);
+  border: 1px solid var(--yellow);
+  color: var(--yellow);
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+  font-size: 0.85rem;
+  font-weight: bold;
+  text-align: center;
+  line-height: 1.4;
+}
+
+#liveDataWarning b {
+  color: var(--yellow);
+}
+
+/* ══════════════════════════════════════════════
+   Live Update Toggle & Status
+   ══════════════════════════════════════════════ */
+#liveToggleBtn {
+  font-weight: 600;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+#lastUpdatedText {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-family: 'Consolas', monospace;
+}
+
+#serverStatus {
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 8px 12px;
+  background: var(--panel-2);
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  font-family: 'Consolas', monospace;
 }
 
 footer {
@@ -535,6 +640,9 @@ footer {
   margin-top: 30px;
 }
 
+/* ══════════════════════════════════════════════
+   Responsive
+   ══════════════════════════════════════════════ */
 @media (max-width: 900px) {
   #liveDataCards {
     grid-template-columns: repeat(3, 1fr) !important;
@@ -564,5 +672,9 @@ footer {
 
   #liveDataCards {
     grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .live-data-card .value {
+    font-size: 1rem;
   }
 }
