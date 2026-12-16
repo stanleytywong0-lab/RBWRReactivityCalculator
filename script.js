@@ -70,7 +70,6 @@ function switchInputMode(mode) {
     btnManual.style.color = 'white';
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
-    // ✅ Stop live updates when switching to manual
     stopLiveUpdates();
   } else {
     manualSection.style.display = 'none';
@@ -737,9 +736,12 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     if (stopwatchStopped) return;
 
     const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
+    let currentPower = 0;
+
     for (let i = 0; i < stepsToSimulate; i++) {
       if (!simInfMode && simStep >= simPowers.length) break;
-      const currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : simPowers[simStep];
+      currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : simPowers[simStep];
+
       simIodine += currentPower * GAME_SCALING;
       const decay = simIodine * GAME_SCALING;
       simIodine -= decay;
@@ -749,9 +751,8 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       simIodine = Math.max(0, Math.min(1, simIodine));
       simXenon = Math.max(0, Math.min(1, simXenon));
 
-      // Push a new data point to the graph exactly every 5 real seconds
       const now = Date.now();
-      if (now - lastGraphUpdate >= 5000) { 
+      if (now - lastGraphUpdate >= 5000) {
         const currentGameMin = simStep / 60;
         simLabels.push(currentGameMin.toFixed(1));
         simIodineData.push(simIodine * 100);
@@ -760,8 +761,9 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
         simPeriodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
         lastGraphUpdate = now;
       }
+      simStep++;
+    }
 
-    const currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : (simPowers[simStep - 1] || 0);
     const sf = sfAt(simXenon, currentPower);
     const period = reactorPeriod(sf);
     const rate = (currentPower * 100) / period;
@@ -782,7 +784,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rateEl.style.color = 'var(--muted)';
     }
 
-    // 5-min future projection (grey dashed)
     const projIodine = [...Array(simIodineData.length - 1).fill(null)];
     const projXenon = [...Array(simXenonData.length - 1).fill(null)];
     const projPeriod = [...Array(simPeriodData.length - 1).fill(null)];
@@ -1115,9 +1116,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // 1. Update 5 Live Data Cards
     const aprmNow = data.APRM;
-    const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 10 : null;
+    const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     previousAPRM = aprmNow;
 
     document.getElementById('cardAPRM').textContent = aprmNow.toFixed(2) + '%';
@@ -1133,7 +1133,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // 2. Auto-fill calculator inputs
     document.getElementById('aprm').value = data.APRM.toFixed(2);
     document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
@@ -1154,19 +1153,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
 
     updatePreviews();
 
-    // 3. Recalculate silently without switching tabs
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
-    // 4. ✅ Graph continuity: update running sim without destroying charts
     if (dynamicSimRunning) {
-      // Update SNAPSHOT (already done above via calculateSnapshot)
-      // Update sim state with new live values — chart continues growing
       simIodine = (data.Iodine * 100) / 100.0;
       simXenon = (data.Xenon * 100) / 100.0;
-      // SNAPSHOT already updated, sfAt() will use new values for future ticks
-      // Chart arrays (simLabels, simIodineData, etc.) are preserved — graph continues
     }
 
     lastUpdatedAt = Date.now();
@@ -1211,7 +1204,7 @@ function startLiveUpdates() {
 
   liveUpdateInterval = setInterval(() => {
     loadServerState(currentLiveJobId, currentLiveUnit, true);
-  }, 10000);
+  }, 5000);
 
   lastUpdatedInterval = setInterval(() => {
     if (lastUpdatedAt) {
@@ -1235,17 +1228,15 @@ function stopLiveUpdates() {
 }
 
 // ══════════════════════════════════════════════
-// Unit Switch Listener (✅ NEW: auto-load on radio change)
+// Unit Switch Listener (auto-load on radio change)
 // ══════════════════════════════════════════════
 document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   radio.addEventListener('change', function() {
     currentLiveUnit = this.value;
     if (currentLiveJobId) {
-      // Stop live updates temporarily to avoid conflicts
       const wasActive = liveUpdateActive;
       if (wasActive) stopLiveUpdates();
 
-      // Reset sim state for clean U2 start
       simStep = 0;
       simLabels = [];
       simIodineData = [];
@@ -1255,10 +1246,8 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
       if (simChartX) { simChartX.data.labels = []; simChartX.data.datasets[0].data = []; simChartX.data.datasets[1].data = []; simChartX.update(); }
       if (simChartP) { simChartP.data.labels = []; simChartP.data.datasets[0].data = []; simChartP.data.datasets[1].data = []; simChartP.update(); }
 
-      // Load new unit immediately
       loadServerState(currentLiveJobId, currentLiveUnit);
 
-      // Restart live updates if they were on
       if (wasActive) startLiveUpdates();
     }
   });
