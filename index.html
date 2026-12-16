@@ -104,50 +104,85 @@
     <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
 
-      <!-- 5 Live Data Cards with Lock Buttons -->
-      <!-- 5 Live Data Cards with Edit-in-Place -->
-      <div id="liveDataCards">
-        <!-- APRM -->
+      <!-- 5 Live Data Cards (FIXED GRID) -->
+      <div id="liveDataCards" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px;">
         <div class="live-data-card" id="cardContainer_aprm">
           <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm">🔓</button></div>
           <div class="value" id="cardAPRM">—</div>
           <input type="number" id="edit_aprm" class="card-edit" placeholder="Enter APRM" onchange="applyCardEdit('aprm')">
           <div class="sub" id="cardAPRMRate"></div>
         </div>
-        <!-- Xenon -->
         <div class="live-data-card" id="cardContainer_xenon">
           <div class="label">Xenon <button onclick="toggleFieldLock('xenon')" id="lockBtn_xenon">🔓</button></div>
           <div class="value" id="cardXenon">—</div>
           <input type="number" id="edit_xenon" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('xenon')">
           <div class="sub"></div>
         </div>
-        <!-- Iodine -->
         <div class="live-data-card" id="cardContainer_iodine">
           <div class="label">Iodine <button onclick="toggleFieldLock('iodine')" id="lockBtn_iodine">🔓</button></div>
           <div class="value" id="cardIodine">—</div>
           <input type="number" id="edit_iodine" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('iodine')">
           <div class="sub"></div>
         </div>
-        <!-- Pressure -->
         <div class="live-data-card" id="cardContainer_pressure">
           <div class="label">Pressure <button onclick="toggleFieldLock('pressure')" id="lockBtn_pressure">🔓</button></div>
           <div class="value" id="cardPressure">—</div>
           <input type="number" id="edit_pressure" class="card-edit" placeholder="Enter kPa" onchange="applyCardEdit('pressure')">
           <div class="sub"></div>
         </div>
-        <!-- Fuel -->
         <div class="live-data-card" id="cardContainer_fuel">
           <div class="label">Fuel <button onclick="toggleFieldLock('fuel')" id="lockBtn_fuel">🔓</button></div>
           <div class="value" id="cardFuel">—</div>
           <input type="number" id="edit_fuel" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('fuel')">
           <div class="sub"></div>
         </div>
-        <!-- Fuel Auto-Burn Toggle (Hidden by default, shown only when Fuel is locked) -->
-        <div id="fuelBurnContainer" style="display: none; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-          <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
-          <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
-        </div>
+      </div>
 
+      <!-- Detected Reactor Type (FULL WIDTH) -->
+      <div id="liveDetectedType" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 10px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.95rem; color: var(--accent);">
+        Detected Reactor Type: —
+      </div>
+
+      <!-- Missing Data Warning -->
+      <div id="liveDataWarning"></div>
+
+      <!-- Row 1: Fetch Server + Dropdown -->
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap;">📡 Refresh Server List</button>
+        <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
+          <option value="">-- Select a Server --</option>
+        </select>
+      </div>
+
+      <!-- Row 2: Unit Selector + Load Button -->
+      <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
+        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
+        <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
+        <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
+      </div>
+
+      <!-- Row 3: Live Updates Toggle + Fuel Burn -->
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <button id="liveToggleBtn" onclick="toggleLiveUpdates()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔄 Live Updates: OFF</button>
+        <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
+      </div>
+
+      <!-- Fuel Auto-Burn (Hidden by default) -->
+      <div id="fuelBurnContainer" style="display: none; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
+        <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
+      </div>
+
+      <!-- Status Message -->
+      <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px; margin-bottom: 16px;"></div>
+
+      <!-- Back Button (CENTERED) -->
+      <div style="text-align: center;">
+        <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
+      </div>
+    </div>
+    
       <!-- Detected Reactor Type Display -->
       <div id="liveDetectedType">Detected Reactor Type: —</div>
 
