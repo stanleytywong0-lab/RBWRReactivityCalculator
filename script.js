@@ -40,7 +40,7 @@ function validateRange(value, min, max, name) {
 }
 
 // ══════════════════════════════════════════════
-// UI Mode Toggle (does NOT jump on live refresh)
+// UI Mode Toggle
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
   const manualSection = document.getElementById('manualInputSection');
@@ -206,7 +206,7 @@ function resetAll() {
   document.getElementById('xenon').value = '44.4';
   document.getElementById('pressure').value = '7100';
 
-  switchInputMode('manual');
+  switchInputMode('auto');
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -732,7 +732,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rateEl.style.color = 'var(--muted)';
     }
 
-    // Future projection (5 game-min dashed)
     projIodine.length = 0; projXenon.length = 0; projPeriod.length = 0;
     projIodine.push(...Array(iodineData.length - 1).fill(null));
     projXenon.push(...Array(xenonData.length - 1).fill(null));
@@ -1086,23 +1085,18 @@ async function loadServerState(jobId, unit = 'Unit1') {
 
     updatePreviews();
 
-    // 3. Recalculate silently without forcing page switch/scroll
+    // 3. Recalculate silently without switching tabs or scrolling
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
     lastUpdatedAt = Date.now();
 
-    // ONLY switch to manual when the user clicks "Load & Calculate" manually,
-    // NOT during periodic live refreshes.
-    if (!isAutoRefresh) {
-      switchInputMode('manual');
-      if (status) {
-        status.textContent = `✅ Loaded ${unit} from Job ID: ${jobId}`;
-        status.style.color = 'var(--green)';
-      }
-    } else if (status) {
-      status.textContent = `🔄 Live updated ${unit} (Job ID: ${jobId})`;
+    // DO NOT call switchInputMode('manual') here — stay on Auto Input tab
+    if (status) {
+      status.textContent = isAutoRefresh
+        ? `🔄 Live updated ${unit} (Job ID: ${jobId})`
+        : `✅ Loaded ${unit} from Job ID: ${jobId}`;
       status.style.color = 'var(--green)';
     }
   } catch (error) {
