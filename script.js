@@ -1148,8 +1148,20 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     let detectedType = 'Classic';
     if (recirc === 0) detectedType = 'Self-Circulating';
     else if (recirc > 80) detectedType = 'Stable';
+    
+    // Update the manual dropdown
     document.getElementById('reactorType').value = detectedType;
     onReactorTypeChange();
+
+    // ✅ Update the Live Sync Type Display
+    const typeEl = document.getElementById('liveDetectedType');
+    if (typeEl) {
+      typeEl.textContent = `Detected Reactor Type: ${detectedType}`;
+      // Color-code the type for quick identification
+      typeEl.style.color = detectedType === 'RBMK' ? 'var(--red)' : 
+                           detectedType === 'Self-Circulating' ? 'var(--yellow)' : 
+                           detectedType === 'Stable' ? 'var(--green)' : 'var(--accent)';
+    }
 
     updatePreviews();
 
