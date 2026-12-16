@@ -105,27 +105,42 @@
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
 
       <!-- 5 Live Data Cards with Lock Buttons -->
+      <!-- 5 Live Data Cards with Edit-in-Place -->
       <div id="liveDataCards">
+        <!-- APRM -->
         <div class="live-data-card" id="cardContainer_aprm">
-          <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm">🔓</button></div>
           <div class="value" id="cardAPRM">—</div>
+          <input type="number" id="edit_aprm" class="card-edit" placeholder="Enter APRM" onchange="applyCardEdit('aprm')">
           <div class="sub" id="cardAPRMRate"></div>
         </div>
+        <!-- Xenon -->
         <div class="live-data-card" id="cardContainer_xenon">
-          <div class="label">Xenon <button onclick="toggleFieldLock('xenon')" id="lockBtn_xenon" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Xenon <button onclick="toggleFieldLock('xenon')" id="lockBtn_xenon">🔓</button></div>
           <div class="value" id="cardXenon">—</div>
+          <input type="number" id="edit_xenon" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('xenon')">
+          <div class="sub"></div>
         </div>
+        <!-- Iodine -->
         <div class="live-data-card" id="cardContainer_iodine">
-          <div class="label">Iodine <button onclick="toggleFieldLock('iodine')" id="lockBtn_iodine" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Iodine <button onclick="toggleFieldLock('iodine')" id="lockBtn_iodine">🔓</button></div>
           <div class="value" id="cardIodine">—</div>
+          <input type="number" id="edit_iodine" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('iodine')">
+          <div class="sub"></div>
         </div>
+        <!-- Pressure -->
         <div class="live-data-card" id="cardContainer_pressure">
-          <div class="label">Pressure <button onclick="toggleFieldLock('pressure')" id="lockBtn_pressure" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Pressure <button onclick="toggleFieldLock('pressure')" id="lockBtn_pressure">🔓</button></div>
           <div class="value" id="cardPressure">—</div>
+          <input type="number" id="edit_pressure" class="card-edit" placeholder="Enter kPa" onchange="applyCardEdit('pressure')">
+          <div class="sub"></div>
         </div>
+        <!-- Fuel -->
         <div class="live-data-card" id="cardContainer_fuel">
-          <div class="label">Fuel (API Est.) <button onclick="toggleFieldLock('fuel')" id="lockBtn_fuel" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Fuel <button onclick="toggleFieldLock('fuel')" id="lockBtn_fuel">🔓</button></div>
           <div class="value" id="cardFuel">—</div>
+          <input type="number" id="edit_fuel" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('fuel')">
+          <div class="sub"></div>
         </div>
       </div>
 
