@@ -184,11 +184,22 @@ function simulateFuelBurn() {
   if (isNaN(currentFuel) || isNaN(currentAPRM)) return;
   if (currentFuel <= 0) return;
   
-  // Game runs at ~5.45x real time speed
-  const gameTimeMultiplier = 60 / 11; 
-  const fuelBurned = (currentAPRM / 100) * fuelBurnMultiplier * gameTimeMultiplier;
+  // CORRECTED MATH BASED ON SCREENSHOT:
+  // The JSON value (0.36) is the "Effective Burn Factor" at current APRM.
+  // Formula derived from screenshot: Burn Rate (%/hr) = JSON_Value * (100 / 11).
+  // To get per-second rate: Divide by 3600.
   
-  currentFuel -= fuelBurned;
+  // 1. Calculate Effective Burn Factor based on current APRM and Default Multiplier (0.54)
+  // We use 0.54 as base because the JSON shows 0.36 is just 0.54 scaled by 66% APRM.
+  const baseMultiplier = 0.54; 
+  const effectiveBurnFactor = baseMultiplier * (currentAPRM / 100);
+  
+  // 2. Convert to Real-Time % per Second
+  // (Factor * 100/11) gives %/hr. Divide by 3600 gives %/sec.
+  // Simplified constant: 100 / (11 * 3600) ≈ 0.002525
+  const burnPerRealSecond = effectiveBurnFactor * (100 / 11) / 3600;
+  
+  currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
   fuelInput.value = currentFuel.toFixed(2);
@@ -202,10 +213,10 @@ function simulateFuelBurn() {
   calculateSnapshot();
   isLiveRefresh = false;
   
-  // Update burn rate display
-  const burnRate = (currentAPRM / 100) * fuelBurnMultiplier;
+  // Update burn rate display (show per hour to match game UI)
+  const burnRatePerHour = effectiveBurnFactor * (100 / 11);
   const burnInfo = document.getElementById('fuelBurnInfo');
-  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRate.toFixed(4)}%/s (game time)`;
+  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (real time)`;
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
