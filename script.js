@@ -208,21 +208,17 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  // ✅ BUG FIX: Removed "if (lockedFields.fuel) return;" 
-  // Because the button only appears when locked, we want it to run!
-
   const fuelInput = document.getElementById('fuel');
-  const aprmInput = document.getElementById('aprm');
   
   let currentFuel = parseFloat(fuelInput.value);
-  let currentAPRM = parseFloat(aprmInput.value);
-  
-  if (isNaN(currentFuel) || isNaN(currentAPRM)) return;
+  if (isNaN(currentFuel)) return;
   if (currentFuel <= 0) return;
   
-  const baseMultiplier = 0.54; 
-  const effectiveBurnFactor = baseMultiplier * (currentAPRM / 100);
-  const burnPerRealSecond = effectiveBurnFactor * (100 / 11) / 3600;
+  // ✅ FIX: Use the exact JSON value from the game!
+  // fuelBurnMultiplier is updated every 5s from data['Fuel Burn (default 0.54)']
+  // The game's formula is simply: JSON_Value * (100 / 11)
+  const burnRatePerHour = fuelBurnMultiplier * (100 / 11);
+  const burnPerRealSecond = burnRatePerHour / 3600;
   
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
@@ -237,7 +233,6 @@ function simulateFuelBurn() {
   calculateSnapshot();
   isLiveRefresh = false;
   
-  const burnRatePerHour = effectiveBurnFactor * (100 / 11);
   const burnInfo = document.getElementById('fuelBurnInfo');
   if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (real time)`;
 }
