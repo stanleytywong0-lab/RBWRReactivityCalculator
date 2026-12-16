@@ -28,17 +28,21 @@ let currentTransientHandsOff = true;
 let currentTransientGameMins = 30;
 let stopwatchStopped = false;
 
+let staticTransientActive = false;
+let staticTransientGameMins = 30;
+let staticTransientHandsOff = true;
+
+// Field Lock State (false = syncing, true = locked/manual)
+let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
+
 // ══════════════════════════════════════════════
-// Global sim state (for graph continuity across live updates)
+// Global sim state (for graph continuity)
 // ══════════════════════════════════════════════
 let simIodine = 0, simXenon = 0, simStep = 0;
 let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
 let simChartI = null, simChartX = null, simChartP = null;
 let simPowers = [];
 let simInfMode = false;
-
-// Field Lock State (false = syncing, true = locked/manual)
-let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -81,6 +85,25 @@ function switchInputMode(mode) {
     btnAuto.style.color = 'white';
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
+  }
+}
+
+// ══════════════════════════════════════════════
+// Field Lock System
+// ══════════════════════════════════════════════
+function toggleFieldLock(field) {
+  lockedFields[field] = !lockedFields[field];
+  const btn = document.getElementById(`lockBtn_${field}`);
+  const card = document.getElementById(`cardContainer_${field}`);
+  
+  if (btn) {
+    btn.textContent = lockedFields[field] ? '🔒' : '🔓';
+    btn.title = lockedFields[field] ? 'Locked: Manual Input Active' : 'Unlocked: Syncing with API';
+  }
+  
+  if (card) {
+    card.style.border = lockedFields[field] ? '2px solid var(--yellow)' : '1px solid var(--border)';
+    card.style.background = lockedFields[field] ? 'rgba(240, 180, 41, 0.05)' : 'var(--panel-2)';
   }
 }
 
@@ -237,6 +260,7 @@ function resetAll() {
   const inf = document.getElementById('infiniteMode');
   if (inf) { inf.checked = false; toggleInfiniteMode(); }
 
+  staticTransientActive = false;
   switchInputMode('manual');
   updatePreviews();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -528,6 +552,7 @@ function showTransientPanel() {
 }
 function hideTransientPanel() {
   document.getElementById('transientPanel').classList.remove('visible');
+  staticTransientActive = false;
 }
 
 document.querySelectorAll('input[name="behavior"]').forEach(r => {
@@ -608,10 +633,14 @@ function runTransient() {
   const iodine01 = iodinePct / 100.0;
 
   if (simMode === 'static') {
+    staticTransientActive = true;
+    staticTransientGameMins = gameMins;
+    staticTransientHandsOff = handsOff;
     const history = simulateStatic(iodine01, SNAPSHOT.xenon01, powers, SNAPSHOT.type, SNAPSHOT.recirc);
     renderStaticResults(history, SNAPSHOT, gameMins, handsOff);
     document.getElementById('transientResults').scrollIntoView({ behavior: 'smooth' });
   } else {
+    staticTransientActive = false;
     const speed = parseFloat(document.querySelector('input[name="simSpeed"]:checked').value);
     currentDynamicSpeed = speed;
     currentTransientHandsOff = handsOff;
@@ -640,8 +669,41 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc) {
   return history;
 }
 
+function reRunStaticTransient() {
+  if (!staticTransientActive) return;
+  const iodinePct = getVal('iodine') || 0;
+  const iodine01 = iodinePct / 100.0;
+  const gameMins = staticTransientGameMins;
+  const handsOff = staticTransientHandsOff;
+  
+  const nSteps = Math.floor(gameMins * 60);
+  let powers = [];
+  if (handsOff) {
+    for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
+  } else {
+    const rows = document.querySelectorAll('.schedule-row');
+    if (rows.length > 0) {
+      rows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        const mins = parseFloat(inputs[0].value);
+        const pct = parseFloat(inputs[1].value);
+        if (!isNaN(mins) && !isNaN(pct)) {
+          const s = Math.floor(mins * 60);
+          for (let i = 0; i < s; i++) powers.push(pct / 100.0);
+        }
+      });
+    }
+    if (powers.length === 0) {
+      for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
+    }
+  }
+  
+  const history = simulateStatic(iodine01, SNAPSHOT.xenon01, powers, SNAPSHOT.type, SNAPSHOT.recirc);
+  renderStaticResults(history, SNAPSHOT, gameMins, handsOff);
+}
+
 // ══════════════════════════════════════════════
-// Dynamic Simulation (uses global sim state for graph continuity)
+// Dynamic Simulation
 // ══════════════════════════════════════════════
 function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff, infMode = false) {
   dynamicSimRunning = true;
@@ -1119,11 +1181,12 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
+    // 1. Update 5 Live Data Cards
     const aprmNow = data.APRM;
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     previousAPRM = aprmNow;
 
-    document.getElementById('cardAPRM').textContent = aprmNow.toFixed(2) + '%';
+    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(2) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
       rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta.toFixed(3)}%/s)`;
@@ -1131,30 +1194,28 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     } else {
       rateEl.textContent = '';
     }
-    document.getElementById('cardXenon').textContent = (data.Xenon * 100).toFixed(2) + '%';
-    document.getElementById('cardIodine').textContent = (data.Iodine * 100).toFixed(2) + '%';
-    document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
+    document.getElementById('cardXenon').textContent = data.Xenon !== null ? (data.Xenon * 100).toFixed(2) + '%' : '—';
+    document.getElementById('cardIodine').textContent = data.Iodine !== null ? (data.Iodine * 100).toFixed(2) + '%' : '—';
+    document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // 1. Safe Input Filling (Freeze on Null)
-    if (data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
-    if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
-    if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
-    if (data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
-    if (data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
-    if (data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
-    if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+    // 2. Safe Input Filling (Respects Field Locks)
+    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
+    if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
+    if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
+    if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     
-    // ✅ FUEL FIX: Only update if API sends a real number. If null, do NOTHING (keeps last value).
     const fuelInput = document.getElementById('fuel');
-    if (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
+    if (!lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         fuelInput.value = data.EstimatedFuel.toFixed(2);
     }
 
-    // 2. Smart Missing Data Warning
+    if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
+    if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
+    if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+
+    // 3. Smart Missing Data Warning
     const missingFields = [];
-    
-    // Check other fields
     if (data.APRM === null) missingFields.push('APRM');
     if (data['Reactor Temp'] === null) missingFields.push('Core Temp');
     if (data['Avg. Rod'] === null) missingFields.push('Control Rods');
@@ -1163,13 +1224,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data.Pressure === null) missingFields.push('Steam Pressure');
     if (data.Recirc1 === null) missingFields.push('Recirculation');
 
-    // ✅ SMART FUEL CHECK: Only warn if API is null AND the user hasn't typed a number in yet.
     if ((data.EstimatedFuel === null || data.EstimatedFuel === undefined) && 
         (fuelInput.value === '' || isNaN(parseFloat(fuelInput.value)))) {
         missingFields.push('Fuel %');
     }
 
-    // 3. Show/Hide Warning Box
     const warningEl = document.getElementById('liveDataWarning');
     if (missingFields.length > 0) {
       warningEl.style.display = 'block';
@@ -1178,34 +1237,35 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       warningEl.style.display = 'none';
     }
 
+    // 4. Detect Reactor Type
     const recirc = data.Recirc1;
     let detectedType = 'Classic';
     if (recirc === 0) detectedType = 'Self-Circulating';
     else if (recirc > 80) detectedType = 'Stable';
     
-    // Update the manual dropdown
     document.getElementById('reactorType').value = detectedType;
     onReactorTypeChange();
 
-    // ✅ Update the Live Sync Type Display
     const typeEl = document.getElementById('liveDetectedType');
     if (typeEl) {
       typeEl.textContent = `Detected Reactor Type: ${detectedType}`;
-      // Color-code the type for quick identification
       typeEl.style.color = detectedType === 'RBMK' ? 'var(--red)' : 
                            detectedType === 'Self-Circulating' ? 'var(--yellow)' : 
                            detectedType === 'Stable' ? 'var(--green)' : 'var(--accent)';
     }
 
+    // 5. Recalculate silently
     updatePreviews();
-
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
+    // 6. Update running simulations
     if (dynamicSimRunning) {
       simIodine = (data.Iodine * 100) / 100.0;
       simXenon = (data.Xenon * 100) / 100.0;
+    } else if (staticTransientActive) {
+      reRunStaticTransient();
     }
 
     lastUpdatedAt = Date.now();
@@ -1274,7 +1334,7 @@ function stopLiveUpdates() {
 }
 
 // ══════════════════════════════════════════════
-// Unit Switch Listener (auto-load on radio change)
+// Unit Switch Listener
 // ══════════════════════════════════════════════
 document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   radio.addEventListener('change', function() {
