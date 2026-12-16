@@ -32,12 +32,8 @@ let staticTransientActive = false;
 let staticTransientGameMins = 30;
 let staticTransientHandsOff = true;
 
-// Field Lock State (false = syncing, true = locked/manual)
 let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
 
-// ══════════════════════════════════════════════
-// Global sim state (for graph continuity)
-// ══════════════════════════════════════════════
 let simIodine = 0, simXenon = 0, simStep = 0;
 let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
 let simChartI = null, simChartX = null, simChartP = null;
@@ -1181,7 +1177,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // 1. Update 5 Live Data Cards
     const aprmNow = data.APRM;
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     previousAPRM = aprmNow;
@@ -1199,7 +1194,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // 2. Safe Input Filling (Respects Field Locks)
     if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
@@ -1214,7 +1208,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
     if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
 
-    // 3. Smart Missing Data Warning
     const missingFields = [];
     if (data.APRM === null) missingFields.push('APRM');
     if (data['Reactor Temp'] === null) missingFields.push('Core Temp');
@@ -1237,7 +1230,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       warningEl.style.display = 'none';
     }
 
-    // 4. Detect Reactor Type
     const recirc = data.Recirc1;
     let detectedType = 'Classic';
     if (recirc === 0) detectedType = 'Self-Circulating';
@@ -1254,13 +1246,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
                            detectedType === 'Stable' ? 'var(--green)' : 'var(--accent)';
     }
 
-    // 5. Recalculate silently
     updatePreviews();
     isLiveRefresh = true;
     calculateSnapshot();
     isLiveRefresh = false;
 
-    // 6. Update running simulations
     if (dynamicSimRunning) {
       simIodine = (data.Iodine * 100) / 100.0;
       simXenon = (data.Xenon * 100) / 100.0;
@@ -1362,6 +1352,7 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
 // ══════════════════════════════════════════════
 // Init
 // ══════════════════════════════════════════════
+switchInputMode('manual');
 onReactorTypeChange();
 updatePreviews();
 updateRealTimePreview();
