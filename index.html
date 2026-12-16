@@ -9,7 +9,7 @@
 </head>
 <body>
 <div class="container">
-  
+
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div>
@@ -31,7 +31,7 @@
   <!-- ═══════ INPUT PANEL ═══════ -->
   <div class="panel" id="inputPanel">
     <h2>Reactor Inputs</h2>
-    
+
     <!-- ═══ MODE TOGGLE ═══ -->
     <div style="display: flex; gap: 10px; margin-bottom: 20px;">
       <button id="btnManual" onclick="switchInputMode('manual')" style="flex:1; padding: 12px; background: var(--accent); border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; font-size: 1rem;">✍️ Manual Input</button>
@@ -103,23 +103,54 @@
     <!-- ═══ AUTO INPUT (LIVE) SECTION ═══ -->
     <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
-      
+
+      <!-- NEW: 5 Live Data Cards -->
+      <div id="liveDataCards" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px;">
+        <div class="live-data-card">
+          <div class="label">APRM</div>
+          <div class="value" id="cardAPRM">—</div>
+          <div class="sub" id="cardAPRMRate"></div>
+        </div>
+        <div class="live-data-card">
+          <div class="label">Xenon</div>
+          <div class="value" id="cardXenon">—</div>
+        </div>
+        <div class="live-data-card">
+          <div class="label">Iodine</div>
+          <div class="value" id="cardIodine">—</div>
+        </div>
+        <div class="live-data-card">
+          <div class="label">Steam Pressure</div>
+          <div class="value" id="cardPressure">—</div>
+        </div>
+        <div class="live-data-card">
+          <div class="label">Fuel</div>
+          <div class="value" id="cardFuel">—</div>
+        </div>
+      </div>
+
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
         <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
         <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
           <option value="">-- Select a Server --</option>
         </select>
       </div>
-      
+
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
         <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
-      
+
+      <!-- NEW: Live Auto-Update Toggle -->
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+        <button id="liveToggleBtn" onclick="toggleLiveUpdates()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔄 Live Updates: OFF</button>
+        <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
+      </div>
+
       <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px;"></div>
-      
+
       <div style="margin-top: 16px; text-align: center;">
         <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
       </div>
@@ -129,8 +160,7 @@
   <!-- ═══════ SNAPSHOT RESULTS ═══════ -->
   <div class="panel results" id="snapshotPanel">
     <h2>Snapshot Results</h2>
-    
-    <!-- RBMK Warnings (in snapshot panel, not input panel) -->
+
     <div id="rmkRodWarning" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red);">
       🚨 DANGER: RBMK Rod Inverse Effect! Graphite displacers are killing the reaction. Power will drop.
     </div>
@@ -146,7 +176,7 @@
     </div>
 
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
-    
+
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
@@ -179,7 +209,6 @@
         <input type="number" id="iodine" value="0" min="0" max="100" step="0.1">
         <div class="derived">0% if fresh core</div>
       </div>
-      
       <div class="field">
         <label for="timeUnit">Time Unit</label>
         <select id="timeUnit" onchange="onTimeUnitChange()">
@@ -188,7 +217,6 @@
         </select>
         <div class="derived">Choose how to input duration</div>
       </div>
-
       <div class="field">
         <label for="minutes">Simulate Duration <span id="durLabel" class="hint">(game-min)</span></label>
         <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
@@ -197,9 +225,7 @@
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
-        Operator Behaviour
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Operator Behaviour</label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="behavior" value="handsoff" checked>
@@ -219,17 +245,13 @@
     </div>
 
     <div id="schedulePanel" style="display:none;margin-top:16px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">
-        Power Schedule (game-min @ APRM %)
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;" id="scheduleLabel">Power Schedule (game-min @ APRM %)</label>
       <div id="scheduleRows"></div>
       <button class="secondary" onclick="addScheduleRow()" style="margin-top:8px;">+ Add Segment</button>
     </div>
 
     <div style="margin-top:18px;">
-      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">
-        Simulation Mode
-      </label>
+      <label style="font-size:0.85rem;color:var(--muted);font-weight:600;display:block;margin-bottom:8px;">Simulation Mode</label>
       <div class="radio-group">
         <label class="radio-option">
           <input type="radio" name="simMode" value="static" checked onchange="toggleSimMode()">
@@ -249,9 +271,7 @@
     </div>
 
     <div id="speedPanel" style="display:none; margin-top:16px; background: var(--panel-2); padding: 12px; border-radius: 6px; border: 1px solid var(--border);">
-      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">
-        Simulation Speed
-      </label>
+      <label style="font-size:0.85rem;color:var(--accent);font-weight:600;display:block;margin-bottom:8px;">Simulation Speed</label>
       <div style="display:flex; gap:16px;">
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1" checked> 1x (Real-time)</label>
         <label style="cursor:pointer;"><input type="radio" name="simSpeed" value="1.5"> 1.5x Faster</label>
