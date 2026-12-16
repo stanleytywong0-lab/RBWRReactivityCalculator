@@ -113,6 +113,27 @@ function toggleFieldLock(field) {
   }
 }
 
+function applyCardEdit(field) {
+  const editInput = document.getElementById(`edit_${field}`);
+  const mainInput = document.getElementById(field); // e.g., #aprm, #fuel
+  let val = parseFloat(editInput.value);
+  
+  if (isNaN(val)) return; // Do nothing if invalid
+
+  // 1. Update the main manual input
+  mainInput.value = val;
+  
+  // 2. Update Previews (Density, Void Coeff, etc.)
+  updatePreviews();
+  
+  // 3. Recalculate Snapshot immediately
+  // We set isLiveRefresh to true to prevent the page from scrolling down 
+  // while the user is trying to type in the card.
+  isLiveRefresh = true; 
+  calculateSnapshot();
+  isLiveRefresh = false;
+}
+
 // ══════════════════════════════════════════════
 // Reactor Type Physics
 // ══════════════════════════════════════════════
