@@ -28,6 +28,15 @@ let currentTransientHandsOff = true;
 let currentTransientGameMins = 30;
 let stopwatchStopped = false;
 
+// ══════════════════════════════════════════════
+// Global sim state (for graph continuity across live updates)
+// ══════════════════════════════════════════════
+let simIodine = 0, simXenon = 0, simStep = 0;
+let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
+let simChartI = null, simChartX = null, simChartP = null;
+let simPowers = [];
+let simInfMode = false;
+
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
 function getVal(id) { return parseFloat(document.getElementById(id).value); }
@@ -61,6 +70,8 @@ function switchInputMode(mode) {
     btnManual.style.color = 'white';
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
+    // ✅ Stop live updates when switching to manual
+    stopLiveUpdates();
   } else {
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
@@ -208,7 +219,7 @@ function resetAll() {
   document.getElementById('saveBanner').style.display = 'none';
 
   stopLiveUpdates();
-  if (window.liveInterval) clearInterval(window.liveInterval);
+  if (liveInterval) clearInterval(liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
 
@@ -628,12 +639,19 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc) {
 }
 
 // ══════════════════════════════════════════════
-// Dynamic Simulation (FILLED + projection + infinite mode)
+// Dynamic Simulation (uses global sim state for graph continuity)
 // ══════════════════════════════════════════════
 function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff, infMode = false) {
   dynamicSimRunning = true;
-  let step = 0;
-  let currentPower = powers[0] || (SNAPSHOT.aprm / 100.0);
+  simStep = 0;
+  simIodine = iodine;
+  simXenon = xenon;
+  simPowers = powers;
+  simInfMode = infMode;
+  simLabels = [];
+  simIodineData = [];
+  simXenonData = [];
+  simPeriodData = [];
 
   const sfAt = (xen, curPwr) => {
     const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
@@ -653,10 +671,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     return Math.max(0.0001, sf);
   };
 
-  const labels = [];
-  const iodineData = [], xenonData = [], periodData = [];
-  const projIodine = [], projXenon = [], projPeriod = [];
-
   const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
   const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
   const ctxPeriod = document.getElementById('liveChartPeriod').getContext('2d');
@@ -671,49 +685,49 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     }
   });
 
-  const chartI = new Chart(ctxIodine, {
+  simChartI = new Chart(ctxIodine, {
     type: 'line',
     data: {
-      labels,
+      labels: simLabels,
       datasets: [
-        { label: 'Iodine', data: iodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
-        { label: 'Projection', data: projIodine, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+        { label: 'Iodine', data: simIodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: [], borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
       ]
     },
     options: getChartOptions('Iodine (%)')
   });
 
-  const chartX = new Chart(ctxXenon, {
+  simChartX = new Chart(ctxXenon, {
     type: 'line',
     data: {
-      labels,
+      labels: simLabels,
       datasets: [
-        { label: 'Xenon', data: xenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
-        { label: 'Projection', data: projXenon, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+        { label: 'Xenon', data: simXenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: [], borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
       ]
     },
     options: getChartOptions('Xenon (%)')
   });
 
-  const chartP = new Chart(ctxPeriod, {
+  simChartP = new Chart(ctxPeriod, {
     type: 'line',
     data: {
-      labels,
+      labels: simLabels,
       datasets: [
-        { label: 'Period', data: periodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
-        { label: 'Projection', data: projPeriod, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+        { label: 'Period', data: simPeriodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: [], borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
       ]
     },
     options: getChartOptions('Period (s)')
   });
 
-  activeCharts.push(chartI, chartX, chartP);
+  activeCharts.push(simChartI, simChartX, simChartP);
 
   const tickRateMs = 100;
   const gameSecPerTick = (tickRateMs / 1000) * GAME_SECONDS_PER_REAL_SECOND * speed;
 
   liveInterval = setInterval(() => {
-    if (!infMode && step >= powers.length) {
+    if (!simInfMode && simStep >= simPowers.length) {
       clearInterval(liveInterval);
       dynamicSimRunning = false;
       document.getElementById('liveClock').textContent = "COMPLETE";
@@ -723,34 +737,35 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
 
     const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
     for (let i = 0; i < stepsToSimulate; i++) {
-      if (!infMode && step >= powers.length) break;
-      currentPower = infMode ? (SNAPSHOT.aprm / 100.0) : powers[step];
-      iodine += currentPower * GAME_SCALING;
-      const decay = iodine * GAME_SCALING;
-      iodine -= decay;
-      xenon += decay;
-      xenon -= (2.0 / 3.0) * xenon * GAME_SCALING;
-      xenon -= currentPower * xenon * GAME_SCALING;
-      iodine = Math.max(0, Math.min(1, iodine));
-      xenon = Math.max(0, Math.min(1, xenon));
+      if (!simInfMode && simStep >= simPowers.length) break;
+      const currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : simPowers[simStep];
+      simIodine += currentPower * GAME_SCALING;
+      const decay = simIodine * GAME_SCALING;
+      simIodine -= decay;
+      simXenon += decay;
+      simXenon -= (2.0 / 3.0) * simXenon * GAME_SCALING;
+      simXenon -= currentPower * simXenon * GAME_SCALING;
+      simIodine = Math.max(0, Math.min(1, simIodine));
+      simXenon = Math.max(0, Math.min(1, simXenon));
 
-      const currentGameMin = step / 60;
-      if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
-        labels.push(currentGameMin.toFixed(1));
-        iodineData.push(iodine * 100);
-        xenonData.push(xenon * 100);
-        const sf = sfAt(xenon, currentPower);
-        periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
+      const currentGameMin = simStep / 60;
+      if (simLabels.length === 0 || currentGameMin >= parseFloat(simLabels[simLabels.length - 1]) + 0.1) {
+        simLabels.push(currentGameMin.toFixed(1));
+        simIodineData.push(simIodine * 100);
+        simXenonData.push(simXenon * 100);
+        const sf = sfAt(simXenon, currentPower);
+        simPeriodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
       }
-      step++;
+      simStep++;
     }
 
-    const sf = sfAt(xenon, currentPower);
+    const currentPower = simInfMode ? (SNAPSHOT.aprm / 100.0) : (simPowers[simStep - 1] || 0);
+    const sf = sfAt(simXenon, currentPower);
     const period = reactorPeriod(sf);
     const rate = (currentPower * 100) / period;
-    const currentGameMin = step / 60;
+    const currentGameMin = simStep / 60;
 
-    document.getElementById('liveClock').textContent = infMode
+    document.getElementById('liveClock').textContent = simInfMode
       ? `${currentGameMin.toFixed(1)} game-min (∞ running)`
       : `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
     document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
@@ -765,14 +780,13 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       rateEl.style.color = 'var(--muted)';
     }
 
-    // 5-min future projection
-    projIodine.length = 0; projXenon.length = 0; projPeriod.length = 0;
-    projIodine.push(...Array(iodineData.length - 1).fill(null));
-    projXenon.push(...Array(xenonData.length - 1).fill(null));
-    projPeriod.push(...Array(periodData.length - 1).fill(null));
+    // 5-min future projection (grey dashed)
+    const projIodine = [...Array(simIodineData.length - 1).fill(null)];
+    const projXenon = [...Array(simXenonData.length - 1).fill(null)];
+    const projPeriod = [...Array(simPeriodData.length - 1).fill(null)];
 
     const projSteps = 5;
-    let pIod = iodine, pXen = xenon;
+    let pIod = simIodine, pXen = simXenon;
     for (let k = 1; k <= projSteps; k++) {
       pIod += currentPower * GAME_SCALING * 60;
       const d = pIod * GAME_SCALING * 60;
@@ -789,7 +803,11 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       projPeriod.push(isFinite(pPer) ? Math.max(-200, Math.min(200, pPer)) : 200);
     }
 
-    chartI.update(); chartX.update(); chartP.update();
+    simChartI.data.datasets[1].data = projIodine;
+    simChartX.data.datasets[1].data = projXenon;
+    simChartP.data.datasets[1].data = projPeriod;
+
+    simChartI.update(); simChartX.update(); simChartP.update();
   }, tickRateMs);
 }
 
@@ -1077,11 +1095,11 @@ function loadSelectedServer() {
   loadServerState(jobId, unit);
 }
 
-async function loadServerState(jobId, unit = 'Unit1') {
+async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
 
-  if (!isAutoRefresh && status) {
+  if (!isAutoRefresh && !silent && status) {
     status.textContent = 'Loading server state...';
     status.style.color = 'var(--muted)';
   }
@@ -1139,14 +1157,19 @@ async function loadServerState(jobId, unit = 'Unit1') {
     calculateSnapshot();
     isLiveRefresh = false;
 
-    // 4. If dynamic transient running, refresh its data too
+    // 4. ✅ Graph continuity: update running sim without destroying charts
     if (dynamicSimRunning) {
-      refreshTransientFromLive();
+      // Update SNAPSHOT (already done above via calculateSnapshot)
+      // Update sim state with new live values — chart continues growing
+      simIodine = (data.Iodine * 100) / 100.0;
+      simXenon = (data.Xenon * 100) / 100.0;
+      // SNAPSHOT already updated, sfAt() will use new values for future ticks
+      // Chart arrays (simLabels, simIodineData, etc.) are preserved — graph continues
     }
 
     lastUpdatedAt = Date.now();
 
-    if (status) {
+    if (status && !silent) {
       status.textContent = isAutoRefresh
         ? `🔄 Live updated ${unit} (Job ID: ${jobId})`
         : `✅ Loaded ${unit} from Job ID: ${jobId}`;
@@ -1154,47 +1177,11 @@ async function loadServerState(jobId, unit = 'Unit1') {
     }
   } catch (error) {
     console.error('Load error:', error);
-    if (status) {
+    if (status && !silent) {
       status.textContent = `❌ Failed: ${error.message}`;
       status.style.color = 'var(--red)';
     }
   }
-}
-
-function refreshTransientFromLive() {
-  if (!dynamicSimRunning) return;
-  if (liveInterval) { clearInterval(liveInterval); liveInterval = null; }
-  activeCharts.forEach(c => c.destroy());
-  activeCharts = [];
-  stopwatchStopped = false;
-  dynamicSimRunning = false;
-
-  const infMode = document.getElementById('infiniteMode')?.checked || false;
-  const nSteps = infMode ? 0 : Math.floor(currentTransientGameMins * 60);
-  let powers = [];
-  if (currentTransientHandsOff) {
-    for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
-  } else {
-    const rows = document.querySelectorAll('.schedule-row');
-    if (rows.length > 0) {
-      rows.forEach(row => {
-        const inputs = row.querySelectorAll('input');
-        const mins = parseFloat(inputs[0].value);
-        const pct = parseFloat(inputs[1].value);
-        if (!isNaN(mins) && !isNaN(pct)) {
-          const s = Math.floor(mins * 60);
-          for (let i = 0; i < s; i++) powers.push(pct / 100.0);
-        }
-      });
-    }
-    if (powers.length === 0 && !infMode) {
-      for (let i = 0; i < nSteps; i++) powers.push(SNAPSHOT.aprm / 100.0);
-    }
-  }
-
-  const iodine01 = (getVal('iodine') || 0) / 100.0;
-  renderDynamicUI(infMode ? '∞' : currentTransientGameMins, currentTransientHandsOff, infMode);
-  startDynamicSimulation(iodine01, SNAPSHOT.xenon01, powers, currentTransientGameMins, currentDynamicSpeed, currentTransientHandsOff, infMode);
 }
 
 // ══════════════════════════════════════════════
@@ -1221,7 +1208,7 @@ function startLiveUpdates() {
   btn.style.borderColor = 'var(--green)';
 
   liveUpdateInterval = setInterval(() => {
-    loadServerState(currentLiveJobId, currentLiveUnit);
+    loadServerState(currentLiveJobId, currentLiveUnit, true);
   }, 10000);
 
   lastUpdatedInterval = setInterval(() => {
@@ -1244,6 +1231,36 @@ function stopLiveUpdates() {
     btn.style.borderColor = 'var(--border)';
   }
 }
+
+// ══════════════════════════════════════════════
+// Unit Switch Listener (✅ NEW: auto-load on radio change)
+// ══════════════════════════════════════════════
+document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
+  radio.addEventListener('change', function() {
+    currentLiveUnit = this.value;
+    if (currentLiveJobId) {
+      // Stop live updates temporarily to avoid conflicts
+      const wasActive = liveUpdateActive;
+      if (wasActive) stopLiveUpdates();
+
+      // Reset sim state for clean U2 start
+      simStep = 0;
+      simLabels = [];
+      simIodineData = [];
+      simXenonData = [];
+      simPeriodData = [];
+      if (simChartI) { simChartI.data.labels = []; simChartI.data.datasets[0].data = []; simChartI.data.datasets[1].data = []; simChartI.update(); }
+      if (simChartX) { simChartX.data.labels = []; simChartX.data.datasets[0].data = []; simChartX.data.datasets[1].data = []; simChartX.update(); }
+      if (simChartP) { simChartP.data.labels = []; simChartP.data.datasets[0].data = []; simChartP.data.datasets[1].data = []; simChartP.update(); }
+
+      // Load new unit immediately
+      loadServerState(currentLiveJobId, currentLiveUnit);
+
+      // Restart live updates if they were on
+      if (wasActive) startLiveUpdates();
+    }
+  });
+});
 
 // ══════════════════════════════════════════════
 // Init
