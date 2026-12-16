@@ -142,6 +142,11 @@
           <input type="number" id="edit_fuel" class="card-edit" placeholder="Enter %" onchange="applyCardEdit('fuel')">
           <div class="sub"></div>
         </div>
+       <!-- Fuel Auto-Burn Toggle -->
+        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
+          <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
+          <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
+        </div>
       </div>
 
       <!-- Detected Reactor Type Display -->
