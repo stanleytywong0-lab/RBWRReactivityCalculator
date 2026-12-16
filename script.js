@@ -162,6 +162,31 @@ function toggleFieldLock(field) {
   }
 }
 
+function applyTypeOverride() {
+  const override = document.getElementById('autoTypeOverride').value;
+  if (override === 'Auto') {
+    // Re-run the auto-detect by reloading the current server
+    if (currentLiveJobId) loadServerState(currentLiveJobId, currentLiveUnit, true);
+  } else {
+    // Force the type immediately
+    document.getElementById('reactorType').value = override;
+    onReactorTypeChange();
+    updatePreviews();
+    isLiveRefresh = true;
+    calculateSnapshot();
+    isLiveRefresh = false;
+
+    const typeEl = document.getElementById('liveDetectedType');
+    if (typeEl) {
+      typeEl.textContent = `Detected Reactor Type: ${override} (Forced)`;
+      if (override === 'RBMK') typeEl.style.color = 'var(--red)';
+      else if (override === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
+      else if (override === 'Stable') typeEl.style.color = 'var(--green)';
+      else typeEl.style.color = 'var(--accent)';
+    }
+  }
+}
+
 function applyCardEdit(field) {
   const editInput = document.getElementById(`edit_${field}`);
   const mainInput = document.getElementById(field);
