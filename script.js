@@ -1133,7 +1133,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // 2. Auto-fill calculator inputs (Safely check for nulls first)
+    // 1. Safe Input Filling (Freeze on Null)
     if (data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
@@ -1141,22 +1141,36 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
-    if (data.EstimatedFuel !== null) document.getElementById('fuel').value = data.EstimatedFuel.toFixed(2);
-        // 3. Detect and warn about missing data
-    const missingFields = [];
-    if (data.APRM === null || data.APRM === undefined) missingFields.push('APRM');
-    if (data['Reactor Temp'] === null || data['Reactor Temp'] === undefined) missingFields.push('Core Temp');
-    if (data['Avg. Rod'] === null || data['Avg. Rod'] === undefined) missingFields.push('Control Rods');
-    if (data.Xenon === null || data.Xenon === undefined) missingFields.push('Xenon');
-    if (data.Iodine === null || data.Iodine === undefined) missingFields.push('Iodine');
-    if (data.Pressure === null || data.Pressure === undefined) missingFields.push('Steam Pressure');
-    if (data.Recirc1 === null || data.Recirc1 === undefined) missingFields.push('Recirculation');
-    if (data.EstimatedFuel === null || data.EstimatedFuel === undefined) missingFields.push('Fuel %');
+    
+    // ✅ FUEL FIX: Only update if API sends a real number. If null, do NOTHING (keeps last value).
+    const fuelInput = document.getElementById('fuel');
+    if (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
+        fuelInput.value = data.EstimatedFuel.toFixed(2);
+    }
 
+    // 2. Smart Missing Data Warning
+    const missingFields = [];
+    
+    // Check other fields
+    if (data.APRM === null) missingFields.push('APRM');
+    if (data['Reactor Temp'] === null) missingFields.push('Core Temp');
+    if (data['Avg. Rod'] === null) missingFields.push('Control Rods');
+    if (data.Xenon === null) missingFields.push('Xenon');
+    if (data.Iodine === null) missingFields.push('Iodine');
+    if (data.Pressure === null) missingFields.push('Steam Pressure');
+    if (data.Recirc1 === null) missingFields.push('Recirculation');
+
+    // ✅ SMART FUEL CHECK: Only warn if API is null AND the user hasn't typed a number in yet.
+    if ((data.EstimatedFuel === null || data.EstimatedFuel === undefined) && 
+        (fuelInput.value === '' || isNaN(parseFloat(fuelInput.value)))) {
+        missingFields.push('Fuel %');
+    }
+
+    // 3. Show/Hide Warning Box
     const warningEl = document.getElementById('liveDataWarning');
     if (missingFields.length > 0) {
       warningEl.style.display = 'block';
-      warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please switch to <b>Manual Input</b> and enter these values yourself.`;
+      warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`;
     } else {
       warningEl.style.display = 'none';
     }
