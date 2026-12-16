@@ -1404,50 +1404,47 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       warningEl.style.display = 'none';
     }
 
-    const recirc = data.Recirc1;
-    let detectedType = 'Classic';
-    if (recirc === 0) detectedType = 'Self-Circulating';
-    else if (recirc > 80) detectedType = 'Stable';
+    // ══════════════════════════════════════════════
+    // Detect Reactor Type (Improved Logic)
+    // ══════════════════════════════════════════════
+    const recirc1 = data.Recirc1 || 0;
+    const recirc2 = data.Recirc2 || 0;
     
+    let detectedType = 'Classic'; // Default fallback
+
+    // 1. Self-Circulating: Both pumps are off (0)
+    if (recirc1 === 0 && recirc2 === 0) {
+      detectedType = 'Self-Circulating';
+    } 
+    // 2. Stable: At least one pump is running high (> 80%)
+    else if (recirc1 > 80 || recirc2 > 80) {
+      detectedType = 'Stable';
+    } 
+    // 3. RBMK Detection (Heuristic): 
+    // If pressure is significantly lower than standard BWR (7100), it's likely RBMK.
+    // (Adjust the 6500 threshold if you find RBMK servers running at different pressures)
+    else if (data.Pressure && data.Pressure < 6500) {
+      detectedType = 'RBMK';
+    }
+
+    // Update the manual dropdown
     document.getElementById('reactorType').value = detectedType;
     onReactorTypeChange();
 
+    // Update the Live Sync Type Display
     const typeEl = document.getElementById('liveDetectedType');
     if (typeEl) {
       typeEl.textContent = `Detected Reactor Type: ${detectedType}`;
-      typeEl.style.color = detectedType === 'RBMK' ? 'var(--red)' : 
-                           detectedType === 'Self-Circulating' ? 'var(--yellow)' : 
-                           detectedType === 'Stable' ? 'var(--green)' : 'var(--accent)';
-    }
+      
+      // Color coding
+      if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
+      else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
+      else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
+      else typeEl.style.color = 'var(--accent)';
 
-    updatePreviews();
-    isLiveRefresh = true;
-    calculateSnapshot();
-    isLiveRefresh = false;
-
-    if (dynamicSimRunning) {
-      simIodine = (data.Iodine * 100) / 100.0;
-      simXenon = (data.Xenon * 100) / 100.0;
-    } else if (staticTransientActive) {
-      reRunStaticTransient();
+      // Debug log: Press F12 to see this in the console
+      console.log(`[Type Check] Recirc1: ${recirc1}, Recirc2: ${recirc2}, Pressure: ${data.Pressure} -> Detected: ${detectedType}`);
     }
-
-    lastUpdatedAt = Date.now();
-
-    if (status && !silent) {
-      status.textContent = isAutoRefresh
-        ? `🔄 Live updated ${unit} (Job ID: ${jobId})`
-        : `✅ Loaded ${unit} from Job ID: ${jobId}`;
-      status.style.color = 'var(--green)';
-    }
-  } catch (error) {
-    console.error('Load error:', error);
-    if (status && !silent) {
-      status.textContent = `❌ Failed: ${error.message}`;
-      status.style.color = 'var(--red)';
-    }
-  }
-}
 
 // ══════════════════════════════════════════════
 // Live Auto-Update Toggle
