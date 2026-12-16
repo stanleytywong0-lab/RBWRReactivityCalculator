@@ -1407,43 +1407,45 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     // ══════════════════════════════════════════════
     // Detect Reactor Type (Improved Logic)
     // ══════════════════════════════════════════════
+    // ══════════════════════════════════════════════
+    // Detect Reactor Type (With Manual Override)
+    // ══════════════════════════════════════════════
     const recirc1 = data.Recirc1 || 0;
     const recirc2 = data.Recirc2 || 0;
-    
-    let detectedType = 'Classic'; // Default fallback
+    const override = document.getElementById('autoTypeOverride').value;
+    let detectedType = 'Classic';
 
-    // 1. Self-Circulating: Both pumps are off (0)
-    if (recirc1 === 0 && recirc2 === 0) {
-      detectedType = 'Self-Circulating';
-    } 
-    // 2. Stable: At least one pump is running high (> 80%)
-    else if (recirc1 > 80 || recirc2 > 80) {
-      detectedType = 'Stable';
-    } 
-    // 3. RBMK Detection (Heuristic): 
-    // If pressure is significantly lower than standard BWR (7100), it's likely RBMK.
-    // (Adjust the 6500 threshold if you find RBMK servers running at different pressures)
-    else if (data.Pressure && data.Pressure < 6500) {
-      detectedType = 'RBMK';
+    if (override !== 'Auto') {
+      // User manually selected a type in the dropdown
+      detectedType = override;
+    } else {
+      // Auto-detection logic
+      if (recirc1 === 0 && recirc2 === 0) {
+        detectedType = 'Self-Circulating';
+      } else if (recirc1 > 80 || recirc2 > 80) {
+        detectedType = 'Stable';
+      } else if (data.Pressure && data.Pressure < 6500) {
+        detectedType = 'RBMK';
+      } else {
+        detectedType = 'Classic';
+      }
     }
 
-    // Update the manual dropdown
+    // Update the hidden manual dropdown (so the math engine uses it)
     document.getElementById('reactorType').value = detectedType;
     onReactorTypeChange();
 
     // Update the Live Sync Type Display
     const typeEl = document.getElementById('liveDetectedType');
     if (typeEl) {
-      typeEl.textContent = `Detected Reactor Type: ${detectedType}`;
+      const suffix = override !== 'Auto' ? ' (Forced)' : '';
+      typeEl.textContent = `Detected Reactor Type: ${detectedType}${suffix}`;
       
       // Color coding
       if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
       else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
       else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
       else typeEl.style.color = 'var(--accent)';
-
-      // Debug log: Press F12 to see this in the console
-      console.log(`[Type Check] Recirc1: ${recirc1}, Recirc2: ${recirc2}, Pressure: ${data.Pressure} -> Detected: ${detectedType}`);
     }
 
 // ══════════════════════════════════════════════
