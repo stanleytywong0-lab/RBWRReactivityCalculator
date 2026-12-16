@@ -120,6 +120,48 @@ function toggleFieldLock(field) {
   }
 }
 
+function toggleFieldLock(field) {
+  lockedFields[field] = !lockedFields[field];
+  const btn = document.getElementById(`lockBtn_${field}`);
+  const card = document.getElementById(`cardContainer_${field}`);
+  const editInput = document.getElementById(`edit_${field}`);
+  
+  if (btn) {
+    btn.textContent = lockedFields[field] ? '🔒' : '🔓';
+    btn.title = lockedFields[field] ? 'Locked: Manual Input Active' : 'Unlocked: Syncing with API';
+  }
+  
+  if (card) {
+    if (lockedFields[field]) {
+      card.classList.add('locked');
+      const currentVal = document.getElementById(field).value;
+      if (editInput) {
+        editInput.value = currentVal;
+        editInput.focus();
+      }
+    } else {
+      card.classList.remove('locked');
+    }
+  }
+
+  // ✅ NEW LOGIC: Show/Hide Fuel Burn button based on Fuel lock state
+  if (field === 'fuel') {
+    const burnContainer = document.getElementById('fuelBurnContainer');
+    if (burnContainer) {
+      if (lockedFields.fuel) {
+        // User locked fuel -> Show the burn simulation button
+        burnContainer.style.display = 'flex'; 
+      } else {
+        // User unlocked fuel -> Hide the button and stop simulation if it was running
+        burnContainer.style.display = 'none'; 
+        if (fuelBurnEnabled) {
+          toggleFuelBurn(); // Automatically turns it OFF
+        }
+      }
+    }
+  }
+}
+
 function applyCardEdit(field) {
   const editInput = document.getElementById(`edit_${field}`);
   const mainInput = document.getElementById(field);
