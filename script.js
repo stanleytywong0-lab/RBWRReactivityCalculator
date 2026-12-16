@@ -37,6 +37,9 @@ let simChartI = null, simChartX = null, simChartP = null;
 let simPowers = [];
 let simInfMode = false;
 
+// Field Lock State (false = syncing, true = locked/manual)
+let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
+
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
 function getVal(id) { return parseFloat(document.getElementById(id).value); }
