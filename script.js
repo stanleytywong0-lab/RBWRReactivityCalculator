@@ -10,6 +10,18 @@ const MODE_CONSTANTS = {
 
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
+// ══════════════════════════════════════════════
+// Live Update State
+// ══════════════════════════════════════════════
+let liveUpdateInterval = null;
+let liveUpdateActive = false;
+let lastUpdatedAt = null;
+let lastUpdatedInterval = null;
+let previousAPRM = null;
+let currentLiveJobId = null;
+let currentLiveUnit = 'Unit1';
+let isLiveRefresh = false; // prevents scroll on auto-refresh
+
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
 function getVal(id) { return parseFloat(document.getElementById(id).value); }
@@ -68,33 +80,24 @@ function onReactorTypeChange() {
   else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
 
   recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
-
-  if (pressureField) {
-    pressureField.style.display = (type === 'Classic') ? 'none' : 'block';
-  }
+  if (pressureField) pressureField.style.display = (type === 'Classic') ? 'none' : 'block';
 }
 
 function calcVoidCoeff(aprmPct, recircPct, type) {
   const aprm_frac = aprmPct / 100.0;
   const recirc_frac = recircPct / 100.0;
   let base_void = 1.0;
-
   if (type === 'Stable') {
     base_void = 1.0 - 0.4 * aprm_frac;
-    let finalVoid = base_void + (1.0 - base_void) * (recirc_frac * 1.2);
-    return Math.min(1.0, finalVoid);
-  }
-  else if (type === 'Classic') {
+    return Math.min(1.0, base_void + (1.0 - base_void) * (recirc_frac * 1.2));
+  } else if (type === 'Classic') {
     base_void = 1.0 - 0.3 * aprm_frac;
     return base_void + (1.0 - base_void) * recirc_frac;
-  }
-  else if (type === 'Self-Circulating') {
+  } else if (type === 'Self-Circulating') {
     base_void = 1.0 - 0.2 * aprm_frac;
     return base_void + (1.0 - base_void) * (recirc_frac * 0.8);
-  }
-  else if (type === 'RBMK') {
-    base_void = 1.0 + 0.3 * aprm_frac;
-    return base_void;
+  } else if (type === 'RBMK') {
+    return 1.0 + 0.3 * aprm_frac;
   }
   return 1.0;
 }
@@ -188,6 +191,7 @@ function resetAll() {
   document.getElementById('transientResults').innerHTML = '';
   document.getElementById('saveBanner').style.display = 'none';
 
+  stopLiveUpdates();
   if (window.liveInterval) clearInterval(window.liveInterval);
   activeCharts.forEach(c => c.destroy());
   activeCharts = [];
@@ -237,7 +241,6 @@ function loadSave() {
     const el = document.getElementById(k);
     if (el && data.inputs[k]) el.value = data.inputs[k];
   });
-
   onReactorTypeChange();
   updatePreviews();
   calculateSnapshot();
@@ -267,10 +270,7 @@ function calcWaterDensity(t) {
 
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, pressure) {
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
-
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    rodTerm *= 0.4;
-  }
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) rodTerm *= 0.4;
 
   const densityTerm = density / 1000.0;
   const fuelTerm = fuel / 100.0;
@@ -337,7 +337,6 @@ function calculateSnapshot() {
     validateRange(fuel, 0, 100, 'Fuel'),
     validateRange(xenonPct, 0, 100, 'Xenon'),
   ].filter(e => e !== null);
-
   if (errs.length) { showError(errs[0]); return; }
 
   const density = calcWaterDensity(temp);
@@ -433,7 +432,9 @@ function calculateSnapshot() {
     buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
 
   document.getElementById('snapshotPanel').classList.add('visible');
-  document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
+  if (!isLiveRefresh) {
+    document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -461,7 +462,6 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
     : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
 
   html += `<ul>`;
-
   if (recirc > 0 && type === 'RBMK') {
     html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
   } else if (recirc < 100 && type !== 'RBMK') {
@@ -470,20 +470,19 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   }
 
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-      html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
+    html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
   } else {
-      const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-      if (sf < 1.0 && rods < 100) {
-        const gain = rodSensPerPct * (100 - rods);
-        html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b></li>`;
-      }
+    const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+    if (sf < 1.0 && rods < 100) {
+      const gain = rodSensPerPct * (100 - rods);
+      html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(gain*100).toFixed(2)}%</b></li>`;
+    }
   }
 
   if (xenon01 > 0 && sf < 1.0) {
     const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
     html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
   }
-
   html += `</ul></div>`;
   return html;
 }
@@ -599,6 +598,9 @@ function simulateStatic(iodine0, xenon0, powers, type, recirc) {
   return history;
 }
 
+// ══════════════════════════════════════════════
+// Dynamic Simulation (with FILLED graphs + projection)
+// ══════════════════════════════════════════════
 function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, handsOff) {
   let step = 0;
   let currentPower = powers[0];
@@ -607,10 +609,8 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     const vc = calcVoidCoeff(curPwr * 100, SNAPSHOT.recirc, SNAPSHOT.type);
     let rTerm = SNAPSHOT.rodTerm;
     if (SNAPSHOT.type === 'RBMK' && SNAPSHOT.rods >= 60 && SNAPSHOT.rods <= 80) rTerm *= 0.4;
-    
     let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
     sf *= (MODE_CONSTANTS[SNAPSHOT.type] || 1.406);
-
     const pressure = getVal('pressure') || 7100;
     if (SNAPSHOT.type === 'RBMK') {
       sf -= (SNAPSHOT.recirc / 100.0) * 1.5;
@@ -625,6 +625,9 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
 
   const labels = [];
   const iodineData = [], xenonData = [], periodData = [];
+  const projIodine = [], projXenon = [], projPeriod = [];
+  const projLabels = [];
+
   const ctxIodine = document.getElementById('liveChartIodine').getContext('2d');
   const ctxXenon = document.getElementById('liveChartXenon').getContext('2d');
   const ctxPeriod = document.getElementById('liveChartPeriod').getContext('2d');
@@ -639,9 +642,43 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     }
   });
 
-  const chartI = new Chart(ctxIodine, { type: 'line', data: { labels, datasets: [{ label: 'Iodine', data: iodineData, borderColor: '#a78bfa', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Iodine (%)') });
-  const chartX = new Chart(ctxXenon, { type: 'line', data: { labels, datasets: [{ label: 'Xenon', data: xenonData, borderColor: '#3ecf8e', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Xenon (%)') });
-  const chartP = new Chart(ctxPeriod, { type: 'line', data: { labels, datasets: [{ label: 'Period', data: periodData, borderColor: '#f0b429', borderWidth: 2, pointRadius: 0 }] }, options: getChartOptions('Period (s)') });
+  // FIXED: fill: true + backgroundColor for all datasets
+  const chartI = new Chart(ctxIodine, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Iodine', data: iodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: projIodine, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+      ]
+    },
+    options: getChartOptions('Iodine (%)')
+  });
+
+  const chartX = new Chart(ctxXenon, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Xenon', data: xenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: projXenon, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+      ]
+    },
+    options: getChartOptions('Xenon (%)')
+  });
+
+  const chartP = new Chart(ctxPeriod, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Period', data: periodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 },
+        { label: 'Projection', data: projPeriod, borderColor: 'rgba(180,180,180,0.6)', backgroundColor: 'rgba(180,180,180,0.08)', borderWidth: 1.5, borderDash: [5,5], fill: true, pointRadius: 0 }
+      ]
+    },
+    options: getChartOptions('Period (s)')
+  });
+
   activeCharts.push(chartI, chartX, chartP);
 
   const tickRateMs = 100;
@@ -656,26 +693,26 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
 
     const stepsToSimulate = Math.max(1, Math.floor(gameSecPerTick));
     for (let i = 0; i < stepsToSimulate; i++) {
-        if (step >= powers.length) break;
-        currentPower = powers[step];
-        iodine += currentPower * GAME_SCALING;
-        const decay = iodine * GAME_SCALING;
-        iodine -= decay;
-        xenon += decay;
-        xenon -= (2.0/3.0) * xenon * GAME_SCALING;
-        xenon -= currentPower * xenon * GAME_SCALING;
-        iodine = Math.max(0, Math.min(1, iodine));
-        xenon = Math.max(0, Math.min(1, xenon));
+      if (step >= powers.length) break;
+      currentPower = powers[step];
+      iodine += currentPower * GAME_SCALING;
+      const decay = iodine * GAME_SCALING;
+      iodine -= decay;
+      xenon += decay;
+      xenon -= (2.0 / 3.0) * xenon * GAME_SCALING;
+      xenon -= currentPower * xenon * GAME_SCALING;
+      iodine = Math.max(0, Math.min(1, iodine));
+      xenon = Math.max(0, Math.min(1, xenon));
 
-        const currentGameMin = step / 60;
-        if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
-            labels.push(currentGameMin.toFixed(1));
-            iodineData.push(iodine * 100);
-            xenonData.push(xenon * 100);
-            const sf = sfAt(xenon, currentPower);
-            periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
-        }
-        step++;
+      const currentGameMin = step / 60;
+      if (labels.length === 0 || currentGameMin >= parseFloat(labels[labels.length - 1]) + 0.1) {
+        labels.push(currentGameMin.toFixed(1));
+        iodineData.push(iodine * 100);
+        xenonData.push(xenon * 100);
+        const sf = sfAt(xenon, currentPower);
+        periodData.push(isFinite(reactorPeriod(sf)) ? Math.max(-200, Math.min(200, reactorPeriod(sf))) : 200);
+      }
+      step++;
     }
 
     const sf = sfAt(xenon, currentPower);
@@ -686,15 +723,40 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     document.getElementById('liveClock').textContent = `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
     document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
     document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
-    
+
     const rateEl = document.getElementById('liveRate');
     if (isFinite(rate)) {
-        rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s';
-        rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      rateEl.textContent = (rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s';
+      rateEl.style.color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
     } else {
-        rateEl.textContent = '0.00%/s';
-        rateEl.style.color = 'var(--muted)';
+      rateEl.textContent = '0.00%/s';
+      rateEl.style.color = 'var(--muted)';
     }
+
+    // Future Projection: extend dashed lines 5 game-minutes forward
+    projIodine.length = 0; projXenon.length = 0; projPeriod.length = 0;
+    projIodine.push(...Array(iodineData.length - 1).fill(null));
+    projXenon.push(...Array(xenonData.length - 1).fill(null));
+    projPeriod.push(...Array(periodData.length - 1).fill(null));
+
+    const projSteps = 5;
+    let pIod = iodine, pXen = xenon;
+    for (let k = 1; k <= projSteps; k++) {
+      pIod += currentPower * GAME_SCALING * 60;
+      const d = pIod * GAME_SCALING * 60;
+      pIod -= d;
+      pXen += d;
+      pXen -= (2.0 / 3.0) * pXen * GAME_SCALING * 60;
+      pXen -= currentPower * pXen * GAME_SCALING * 60;
+      pIod = Math.max(0, Math.min(1, pIod));
+      pXen = Math.max(0, Math.min(1, pXen));
+      const pSf = sfAt(pXen, currentPower);
+      const pPer = reactorPeriod(pSf);
+      projIodine.push(pIod * 100);
+      projXenon.push(pXen * 100);
+      projPeriod.push(isFinite(pPer) ? Math.max(-200, Math.min(200, pPer)) : 200);
+    }
+
     chartI.update(); chartX.update(); chartP.update();
   }, tickRateMs);
 }
@@ -729,15 +791,13 @@ function renderDynamicUI(totalMins, handsOff) {
 function renderStaticResults(history, snap, minutes, handsOff) {
   const calib = MODE_CONSTANTS[snap.type] || 1.406;
   const pressure = getVal('pressure') || 7100;
-  
+
   const sfAt = (i) => {
     const vc = calcVoidCoeff(history[i].power * 100, snap.recirc, snap.type);
     let rTerm = snap.rodTerm;
     if (snap.type === 'RBMK' && snap.rods >= 60 && snap.rods <= 80) rTerm *= 0.4;
-    
     let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
     sf *= calib;
-
     if (snap.type === 'RBMK') {
       sf -= (snap.recirc / 100.0) * 1.5;
       sf += (7100 - pressure) * 0.0002;
@@ -789,7 +849,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     <div class="status ${finalCat.cls}">Final: ${finalCat.sym} ${finalCat.label}</div>
   </div>`;
 
-  // Hands-Off Projection sections
   html += renderPeriodDrift(history, sfAt, periodAt, handsOff);
   html += renderDuration(history, sfAt, snap);
 
@@ -822,9 +881,21 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     scales: { x: { title: { display: true, text: 'Time (game-min)' } }, y: { title: { display: true, text: yLabel } } }
   });
 
-  activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', borderWidth: 2, fill: true, backgroundColor: 'rgba(167,139,250,0.1)', pointRadius: 0 }] }, options: getChartOptions('Iodine (%)') }));
-  activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', borderWidth: 2, fill: true, backgroundColor: 'rgba(62,207,142,0.1)', pointRadius: 0 }] }, options: getChartOptions('Xenon (%)') }));
-  activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', borderWidth: 2, fill: true, backgroundColor: 'rgba(240,180,41,0.1)', pointRadius: 0 }] }, options: getChartOptions('Period (s)') }));
+  activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] },
+    options: getChartOptions('Iodine (%)')
+  }));
+  activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] },
+    options: getChartOptions('Xenon (%)')
+  }));
+  activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] },
+    options: getChartOptions('Period (s)')
+  }));
 }
 
 function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
@@ -927,7 +998,6 @@ async function fetchLiveServers() {
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
-
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
 
     const servers = json.data.servers.filter(s => s.state && s.playerCount > 0);
@@ -937,7 +1007,6 @@ async function fetchLiveServers() {
       const opt = document.createElement('option');
       opt.value = s.jobId;
       const u1 = s.state.Unit1;
-      // ✅ Full Job ID shown (no truncation)
       const label = `Job ID: ${s.jobId} | Players: ${s.playerCount} | APRM: ${u1.APRM.toFixed(1)}% | Rods: ${u1['Avg. Rod'].toFixed(1)}%`;
       opt.textContent = label;
       select.appendChild(opt);
@@ -956,6 +1025,8 @@ function loadSelectedServer() {
   const jobId = document.getElementById('serverSelect').value;
   if (!jobId) { alert('Please select a server first.'); return; }
   const unit = document.querySelector('input[name="liveUnit"]:checked').value;
+  currentLiveJobId = jobId;
+  currentLiveUnit = unit;
   loadServerState(jobId, unit);
 }
 
@@ -972,18 +1043,32 @@ async function loadServerState(jobId, unit = 'Unit1') {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
+    // Update 5 Live Data Cards
+    const aprmNow = data.APRM;
+    const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 10 : null; // %/s
+    previousAPRM = aprmNow;
+
+    document.getElementById('cardAPRM').textContent = aprmNow.toFixed(2) + '%';
+    const rateEl = document.getElementById('cardAPRMRate');
+    if (aprmDelta !== null) {
+      rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta.toFixed(3)}%/s)`;
+      rateEl.style.color = aprmDelta > 0 ? 'var(--red)' : (aprmDelta < 0 ? 'var(--yellow)' : 'var(--muted)');
+    } else {
+      rateEl.textContent = '';
+    }
+    document.getElementById('cardXenon').textContent = (data.Xenon * 100).toFixed(2) + '%';
+    document.getElementById('cardIodine').textContent = (data.Iodine * 100).toFixed(2) + '%';
+    document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
+    document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
+
     // Auto-fill calculator inputs
     document.getElementById('aprm').value = data.APRM.toFixed(2);
     document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
-    
-    // Convert fractions (0-1) to percentages (0-100) for Xenon and Iodine
     document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
-    document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2); // ✅ NEW LINE ADDED
-    
+    document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     document.getElementById('pressure').value = data.Pressure.toFixed(1);
     document.getElementById('recirc').value = data.Recirc1.toFixed(1);
-    
     if (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
       document.getElementById('fuel').value = data.EstimatedFuel.toFixed(2);
     }
@@ -996,15 +1081,67 @@ async function loadServerState(jobId, unit = 'Unit1') {
     onReactorTypeChange();
 
     updatePreviews();
+    isLiveRefresh = true;
     calculateSnapshot();
+    isLiveRefresh = false;
 
     switchInputMode('manual');
 
-    // ✅ Full Job ID in status message
+    lastUpdatedAt = Date.now();
     if(status) { status.textContent = `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Load error:', error);
     if(status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
+  }
+}
+
+// ══════════════════════════════════════════════
+// Live Auto-Update Toggle
+// ══════════════════════════════════════════════
+function toggleLiveUpdates() {
+  if (liveUpdateActive) {
+    stopLiveUpdates();
+  } else {
+    if (!currentLiveJobId) {
+      alert('Please load a server first (select a server and click "Load & Calculate").');
+      return;
+    }
+    startLiveUpdates();
+  }
+}
+
+function startLiveUpdates() {
+  liveUpdateActive = true;
+  const btn = document.getElementById('liveToggleBtn');
+  btn.textContent = '🔄 Live Updates: ON';
+  btn.style.background = 'var(--green)';
+  btn.style.color = 'white';
+  btn.style.borderColor = 'var(--green)';
+
+  // Refresh every 10s
+  liveUpdateInterval = setInterval(() => {
+    loadServerState(currentLiveJobId, currentLiveUnit);
+  }, 10000);
+
+  // Countdown indicator every 1s
+  lastUpdatedInterval = setInterval(() => {
+    if (lastUpdatedAt) {
+      const elapsed = Math.floor((Date.now() - lastUpdatedAt) / 1000);
+      document.getElementById('lastUpdatedText').textContent = `Last updated: ${elapsed}s ago`;
+    }
+  }, 1000);
+}
+
+function stopLiveUpdates() {
+  liveUpdateActive = false;
+  if (liveUpdateInterval) { clearInterval(liveUpdateInterval); liveUpdateInterval = null; }
+  if (lastUpdatedInterval) { clearInterval(lastUpdatedInterval); lastUpdatedInterval = null; }
+  const btn = document.getElementById('liveToggleBtn');
+  if (btn) {
+    btn.textContent = '🔄 Live Updates: OFF';
+    btn.style.background = 'var(--panel-2)';
+    btn.style.color = 'var(--text)';
+    btn.style.borderColor = 'var(--border)';
   }
 }
 
