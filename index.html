@@ -105,35 +105,35 @@
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
 
       <!-- 5 Live Data Cards with Lock Buttons -->
-      <div id="liveDataCards" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px;">
+      <div id="liveDataCards">
         <div class="live-data-card" id="cardContainer_aprm">
-          <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm" style="cursor:pointer;background:none;border:none;font-size:1rem;" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm" title="Click to lock/manual override">🔓</button></div>
           <div class="value" id="cardAPRM">—</div>
           <div class="sub" id="cardAPRMRate"></div>
         </div>
         <div class="live-data-card" id="cardContainer_xenon">
-          <div class="label">Xenon <button onclick="toggleFieldLock('xenon')" id="lockBtn_xenon" style="cursor:pointer;background:none;border:none;font-size:1rem;" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Xenon <button onclick="toggleFieldLock('xenon')" id="lockBtn_xenon" title="Click to lock/manual override">🔓</button></div>
           <div class="value" id="cardXenon">—</div>
         </div>
         <div class="live-data-card" id="cardContainer_iodine">
-          <div class="label">Iodine <button onclick="toggleFieldLock('iodine')" id="lockBtn_iodine" style="cursor:pointer;background:none;border:none;font-size:1rem;" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Iodine <button onclick="toggleFieldLock('iodine')" id="lockBtn_iodine" title="Click to lock/manual override">🔓</button></div>
           <div class="value" id="cardIodine">—</div>
         </div>
         <div class="live-data-card" id="cardContainer_pressure">
-          <div class="label">Pressure <button onclick="toggleFieldLock('pressure')" id="lockBtn_pressure" style="cursor:pointer;background:none;border:none;font-size:1rem;" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Pressure <button onclick="toggleFieldLock('pressure')" id="lockBtn_pressure" title="Click to lock/manual override">🔓</button></div>
           <div class="value" id="cardPressure">—</div>
         </div>
         <div class="live-data-card" id="cardContainer_fuel">
-          <div class="label">Fuel <button onclick="toggleFieldLock('fuel')" id="lockBtn_fuel" style="cursor:pointer;background:none;border:none;font-size:1rem;" title="Click to lock/manual override">🔓</button></div>
+          <div class="label">Fuel (API Est.) <button onclick="toggleFieldLock('fuel')" id="lockBtn_fuel" title="Click to lock/manual override">🔓</button></div>
           <div class="value" id="cardFuel">—</div>
         </div>
       </div>
-        <div id="liveDetectedType" style="text-align: center; font-weight: bold; margin-bottom: 15px; padding: 8px; background: var(--panel-2); border-radius: 4px; color: var(--accent);">
-          Detected Reactor Type: —
-        </div>
-        <div id="liveDataWarning" style="display: none; background: rgba(240, 180, 41, 0.15); border: 1px solid var(--yellow); color: var(--yellow); padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem; font-weight: bold; text-align: center;">
-        </div>
-      </div>
+
+      <!-- Detected Reactor Type Display -->
+      <div id="liveDetectedType">Detected Reactor Type: —</div>
+
+      <!-- Missing Data Warning Box -->
+      <div id="liveDataWarning"></div>
 
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px;">
         <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Fetch Server List</button>
