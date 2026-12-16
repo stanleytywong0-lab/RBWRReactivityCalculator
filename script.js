@@ -91,15 +91,25 @@ function toggleFieldLock(field) {
   lockedFields[field] = !lockedFields[field];
   const btn = document.getElementById(`lockBtn_${field}`);
   const card = document.getElementById(`cardContainer_${field}`);
+  const editInput = document.getElementById(`edit_${field}`);
   
+  // Toggle Icon
   if (btn) {
     btn.textContent = lockedFields[field] ? '🔒' : '🔓';
     btn.title = lockedFields[field] ? 'Locked: Manual Input Active' : 'Unlocked: Syncing with API';
   }
   
+  // Toggle UI State
   if (card) {
-    card.style.border = lockedFields[field] ? '2px solid var(--yellow)' : '1px solid var(--border)';
-    card.style.background = lockedFields[field] ? 'rgba(240, 180, 41, 0.05)' : 'var(--panel-2)';
+    if (lockedFields[field]) {
+      card.classList.add('locked');
+      // Pre-fill the input with the current manual value so the user sees what's there
+      const currentVal = document.getElementById(field).value;
+      editInput.value = currentVal;
+      editInput.focus(); // Auto-focus for quick typing
+    } else {
+      card.classList.remove('locked');
+    }
   }
 }
 
