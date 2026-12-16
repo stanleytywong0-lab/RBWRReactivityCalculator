@@ -1133,15 +1133,32 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure.toFixed(1) + ' kPa';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    document.getElementById('aprm').value = data.APRM.toFixed(2);
-    document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
-    document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
-    document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
-    document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
-    document.getElementById('pressure').value = data.Pressure.toFixed(1);
-    document.getElementById('recirc').value = data.Recirc1.toFixed(1);
-    if (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-      document.getElementById('fuel').value = data.EstimatedFuel.toFixed(2);
+    // 2. Auto-fill calculator inputs (Safely check for nulls first)
+    if (data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
+    if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
+    if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
+    if (data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
+    if (data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
+    if (data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
+    if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+    if (data.EstimatedFuel !== null) document.getElementById('fuel').value = data.EstimatedFuel.toFixed(2);
+        // 3. Detect and warn about missing data
+    const missingFields = [];
+    if (data.APRM === null || data.APRM === undefined) missingFields.push('APRM');
+    if (data['Reactor Temp'] === null || data['Reactor Temp'] === undefined) missingFields.push('Core Temp');
+    if (data['Avg. Rod'] === null || data['Avg. Rod'] === undefined) missingFields.push('Control Rods');
+    if (data.Xenon === null || data.Xenon === undefined) missingFields.push('Xenon');
+    if (data.Iodine === null || data.Iodine === undefined) missingFields.push('Iodine');
+    if (data.Pressure === null || data.Pressure === undefined) missingFields.push('Steam Pressure');
+    if (data.Recirc1 === null || data.Recirc1 === undefined) missingFields.push('Recirculation');
+    if (data.EstimatedFuel === null || data.EstimatedFuel === undefined) missingFields.push('Fuel %');
+
+    const warningEl = document.getElementById('liveDataWarning');
+    if (missingFields.length > 0) {
+      warningEl.style.display = 'block';
+      warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please switch to <b>Manual Input</b> and enter these values yourself.`;
+    } else {
+      warningEl.style.display = 'none';
     }
 
     const recirc = data.Recirc1;
