@@ -50,6 +50,9 @@ let aprmHistory = [];
 let behaviorVerdict = '—';
 let behaviorConfidence = 0;
 
+// Type Detection Toggle State
+let typeDetectionEnabled = true;
+
 // Global sim state (for graph continuity)
 let simIodine = 0, simXenon = 0, simStep = 0;
 let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
@@ -186,6 +189,29 @@ function applyTypeOverride() {
 }
 
 // ══════════════════════════════════════════════
+// Type Detection Toggle
+// ══════════════════════════════════════════════
+function toggleTypeDetection() {
+  typeDetectionEnabled = !typeDetectionEnabled;
+  const btn = document.getElementById('typeDetectToggleBtn');
+  
+  if (typeDetectionEnabled) {
+    btn.textContent = '🔍 Detect: ON';
+    btn.style.background = 'var(--green)';
+    btn.style.color = 'white';
+    // Immediately run a detection cycle to unfreeze
+    if (currentLiveJobId) loadServerState(currentLiveJobId, currentLiveUnit, true);
+  } else {
+    btn.textContent = '🔍 Detect: OFF (Frozen)';
+    btn.style.background = 'var(--yellow)';
+    btn.style.color = 'black';
+    
+    const behEl = document.getElementById('liveBehaviorText');
+    if (behEl) behEl.textContent = 'Detection Paused';
+  }
+}
+
+// ══════════════════════════════════════════════
 // Fuel Auto-Burn Simulation
 // ══════════════════════════════════════════════
 function toggleFuelBurn() {
@@ -285,7 +311,7 @@ function recordAndAnalyzeBehavior(data) {
     lastSign = s;
   }
 
-  // 2. NEW: Check for ACCELERATING DROP (Self-Circ Signature)
+  // 2. Check for ACCELERATING DROP (Self-Circ Signature)
   let isAcceleratingDrop = false;
   if (rates.length >= 3) {
     const recentRates = rates.slice(-3);
@@ -561,7 +587,6 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
     sf += (7100 - pressure) * 0.0002;
   } else if (type === 'Self-Circulating') {
     sf += (pressure - 7100) * 0.0001;
-    // Natural Circulation Decay (Matches game's -0.020%/s drop)
     const natCircPenalty = (1.0 - (recirc / 100.0)) * 0.00025;
     sf -= natCircPenalty;
   } else if (type === 'Stable') {
@@ -1416,7 +1441,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const currentRecirc1 = data.Recirc1;
     const currentRecirc2 = data.Recirc2;
 
-    // 1. Detect if Reactor is being touched
     let touched = false;
     if (prevRod !== null && currentRod !== null) {
       if (Math.abs(currentRod - prevRod) > 0.1) touched = true;
@@ -1430,7 +1454,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     
     isReactorTouched = touched;
 
-    // 2. Calculate Pure Physics APRM Rate
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     
     if (!touched && previousAPRM !== null && aprmNow !== null) {
@@ -1438,8 +1461,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     }
     
     previousAPRM = aprmNow;
-
-    // 3. Save current state for next loop
     prevRod = currentRod;
     prevRecirc1 = currentRecirc1;
     prevRecirc2 = currentRecirc2;
@@ -1466,7 +1487,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const currentFuelVal = parseFloat(fuelInput.value);
 
     if (!lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        // FUEL GUARD
         if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
             if (status) {
@@ -1475,7 +1495,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
             }
         } else {
             fuelInput.value = data.EstimatedFuel.toFixed(2);
-            // Clear glitch warning if fuel updates normally
             if (status && status.textContent.includes('API glitch detected')) {
                 status.textContent = '';
                 status.style.color = 'var(--muted)';
@@ -1510,48 +1529,61 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     }
 
     // ══════════════════════════════════════════════
-    // Detect Reactor Type (Recirc + Behavioral)
+    // Detect Reactor Type (Recirc + Behavioral + Toggle)
     // ══════════════════════════════════════════════
-    recordAndAnalyzeBehavior(data);
+    if (typeDetectionEnabled) {
+      recordAndAnalyzeBehavior(data);
 
-    const recirc1 = data.Recirc1 || 0;
-    const recirc2 = data.Recirc2 || 0;
-    const override = document.getElementById('autoTypeOverride').value;
-    let detectedType = 'Classic';
+      const recirc1 = data.Recirc1 || 0;
+      const recirc2 = data.Recirc2 || 0;
+      const nextRecirc = data.estimated_next_recirc; // The hidden clue!
+      const override = document.getElementById('autoTypeOverride').value;
+      let detectedType = 'Classic';
 
-    if (override !== 'Auto') {
-      detectedType = override;
-    } else {
-      if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
-      else if (recirc1 > 80 || recirc2 > 80) detectedType = 'Stable';
-      else detectedType = 'Classic';
+      if (override !== 'Auto') {
+        detectedType = override;
+      } else {
+        // 1. Strongest static clue: What does the game AI suggest?
+        if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) {
+            detectedType = 'Self-Circulating';
+        } else if (recirc1 === 0 && recirc2 === 0) {
+            detectedType = 'Self-Circulating';
+        } else if (recirc1 > 80 || recirc2 > 80) {
+            detectedType = 'Stable';
+        } else {
+            detectedType = 'Classic';
+        }
 
-      if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) {
-        detectedType = 'Self-Circulating';
+        // 2. Behavioral override (Physics doesn't lie)
+        if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) {
+          detectedType = 'Self-Circulating';
+        }
       }
-    }
 
-    document.getElementById('reactorType').value = detectedType;
-    onReactorTypeChange();
+      document.getElementById('reactorType').value = detectedType;
+      onReactorTypeChange();
 
-    const typeEl = document.getElementById('liveDetectedType');
-    if (typeEl) {
-      const suffix = override !== 'Auto' ? ' (Forced)' : '';
-      typeEl.textContent = `Detected Reactor Type: ${detectedType}${suffix}`;
-      
-      if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
-      else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
-      else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
-      else typeEl.style.color = 'var(--accent)';
-    }
+      const typeEl = document.getElementById('liveDetectedType');
+      if (typeEl) {
+        const suffix = override !== 'Auto' ? ' (Forced)' : '';
+        typeEl.textContent = `Detected Reactor Type: ${detectedType}${suffix}`;
+        
+        if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
+        else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
+        else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
+        else typeEl.style.color = 'var(--accent)';
+      }
 
-    // Show the live behavior readout
-    const behEl = document.getElementById('liveBehaviorText');
-    if (behEl) {
-      behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
-      behEl.style.color = behaviorVerdict.includes('Self-Circ') ? 'var(--yellow)'
-                        : behaviorVerdict.includes('RBMK') ? 'var(--red)'
-                        : behaviorVerdict.includes('Stable') ? 'var(--green)' : 'var(--muted)';
+      const behEl = document.getElementById('liveBehaviorText');
+      if (behEl) {
+        behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
+        behEl.style.color = behaviorVerdict.includes('Self-Circ') ? 'var(--yellow)'
+                          : behaviorVerdict.includes('RBMK') ? 'var(--red)'
+                          : behaviorVerdict.includes('Stable') ? 'var(--green)' : 'var(--muted)';
+      }
+    } else {
+      const behEl = document.getElementById('liveBehaviorText');
+      if (behEl) behEl.textContent = 'Detection Paused';
     }
 
     // Update Operator Status UI
@@ -1620,6 +1652,7 @@ function startLiveUpdates() {
   btn.style.color = 'white';
   btn.style.borderColor = 'var(--green)';
 
+  // ✅ 5-SECOND UPDATE INTERVAL (5000 milliseconds)
   liveUpdateInterval = setInterval(() => {
     loadServerState(currentLiveJobId, currentLiveUnit, true);
   }, 5000);
