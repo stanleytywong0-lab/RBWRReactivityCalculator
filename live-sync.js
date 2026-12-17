@@ -263,15 +263,24 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       const override = document.getElementById('autoTypeOverride').value;
       let detectedType = 'Classic';
 
+      // Check for Shutdown/SCRAM state
+      const isScrammed = data['Reactor Scram State'] === true;
+      const isLowPower = data.APRM < 5;
+
       if (override !== 'Auto') {
         detectedType = override;
       } else {
-        // Only use recirc to detect Self-Circulating (0% pumps)
-        if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
-        else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
-        else detectedType = 'Classic'; // Defaults to Classic unless behavior overrides it
+        // ✅ If SCRAMmed or APRM < 5, ignore recirculation and default to Classic
+        if (isScrammed || isLowPower) {
+          detectedType = 'Classic'; 
+        } else {
+          // Normal detection logic (only runs if reactor is active)
+          if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
+          else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
+          else detectedType = 'Classic'; 
 
-        if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) detectedType = 'Self-Circulating';
+          if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) detectedType = 'Self-Circulating';
+        }
       }
 
       document.getElementById('reactorType').value = detectedType;
