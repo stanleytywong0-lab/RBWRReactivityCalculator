@@ -346,6 +346,9 @@
   </footer>
 </div>
 
-<script src="script.js"></script>
+  <!-- Order matters! Math loads first, then UI, then Live Sync -->
+  <script src="math-engine.js"></script>
+  <script src="ui-and-sim.js"></script>
+  <script src="live-sync.js"></script>
 </body>
 </html>
