@@ -210,9 +210,10 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardXenon').textContent = data.Xenon !== null ? (data.Xenon * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardIodine').textContent = data.Iodine !== null ? (data.Iodine * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
-    document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
-
-    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(2);
+    // ✅ 3-Decimal Precision for better rate detection
+    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
+    
+    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(3);
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
@@ -263,10 +264,10 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (override !== 'Auto') {
         detectedType = override;
       } else {
+        // Only use recirc to detect Self-Circulating (0% pumps)
         if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
         else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
-        else if (recirc1 > 80 || recirc2 > 80) detectedType = 'Stable';
-        else detectedType = 'Classic';
+        else detectedType = 'Classic'; // Defaults to Classic unless behavior overrides it
 
         if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) detectedType = 'Self-Circulating';
       }
