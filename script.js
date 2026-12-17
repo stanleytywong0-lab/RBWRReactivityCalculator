@@ -39,12 +39,26 @@ let fuelBurnEnabled = false;
 let fuelBurnInterval = null;
 let fuelBurnMultiplier = 0.54; // Default from API
 
+// Operator Activity & Behavioral Tracking
+let prevRod = null;
+let prevRecirc1 = null;
+let prevRecirc2 = null;
+let isReactorTouched = false;
+let purePhysicsAPRMRate = 0;
+
+let aprmHistory = [];
+let behaviorVerdict = '—';
+let behaviorConfidence = 0;
+
 // Global sim state (for graph continuity)
 let simIodine = 0, simXenon = 0, simStep = 0;
 let simLabels = [], simIodineData = [], simXenonData = [], simPeriodData = [];
 let simChartI = null, simChartX = null, simChartP = null;
 let simPowers = [];
 let simInfMode = false;
+
+let activeCharts = [];
+let liveInterval = null;
 
 function gameMinToRealSec(gm) { return gm * 60.0 / GAME_SECONDS_PER_REAL_SECOND; }
 function realSecToGameMin(rs) { return rs * GAME_SECONDS_PER_REAL_SECOND / 60.0; }
@@ -118,7 +132,6 @@ function toggleFieldLock(field) {
     }
   }
 
-  // Show/Hide Fuel Burn button based on Fuel lock state
   if (field === 'fuel') {
     const burnContainer = document.getElementById('fuelBurnContainer');
     if (burnContainer) {
@@ -214,9 +227,6 @@ function simulateFuelBurn() {
   if (isNaN(currentFuel)) return;
   if (currentFuel <= 0) return;
   
-  // ✅ FIX: Use the exact JSON value from the game!
-  // fuelBurnMultiplier is updated every 5s from data['Fuel Burn (default 0.54)']
-  // The game's formula is simply: JSON_Value * (100 / 11)
   const burnRatePerHour = fuelBurnMultiplier * (100 / 11);
   const burnPerRealSecond = burnRatePerHour / 3600;
   
@@ -239,6 +249,83 @@ function simulateFuelBurn() {
 
 function updateFuelBurnMultiplier(newMultiplier) {
   fuelBurnMultiplier = newMultiplier;
+}
+
+// ══════════════════════════════════════════════
+// Behavioral (Oscillation & Drop) Analysis
+// ══════════════════════════════════════════════
+function recordAndAnalyzeBehavior(data) {
+  const now = Date.now();
+  const rod = data['Avg. Rod'];
+  const r1 = data.Recirc1;
+  const r2 = data.Recirc2;
+  const aprm = data.APRM;
+  if (aprm == null) return;
+
+  aprmHistory.push({ t: now, aprm, rod, r1, r2 });
+  if (aprmHistory.length > 24) aprmHistory.shift();
+
+  if (aprmHistory.length < 4) { behaviorVerdict = 'Collecting data…'; return; }
+
+  const win = aprmHistory.slice(-12);
+  const rates = [];
+  for (let i = 1; i < win.length; i++) {
+    const dt = (win[i].t - win[i-1].t) / 1000;
+    if (dt > 0) rates.push((win[i].aprm - win[i-1].aprm) / dt);
+  }
+  if (rates.length < 3) { behaviorVerdict = 'Collecting data…'; return; }
+
+  // 1. Count SIGN FLIPS (Oscillation check)
+  const floor = 0.001;
+  let flips = 0, lastSign = 0;
+  for (const r of rates) {
+    if (Math.abs(r) < floor) continue;
+    const s = r > 0 ? 1 : -1;
+    if (lastSign !== 0 && s !== lastSign) flips++;
+    lastSign = s;
+  }
+
+  // 2. NEW: Check for ACCELERATING DROP (Self-Circ Signature)
+  let isAcceleratingDrop = false;
+  if (rates.length >= 3) {
+    const recentRates = rates.slice(-3);
+    const allNegative = recentRates.every(r => r < -0.002);
+    const gettingSteeper = recentRates[recentRates.length - 1] < recentRates[0]; 
+    if (allNegative && gettingSteeper) {
+      isAcceleratingDrop = true;
+    }
+  }
+
+  const vals = win.map(w => w.aprm);
+  const amp = Math.max(...vals) - Math.min(...vals);
+
+  const p = aprmHistory[aprmHistory.length - 2];
+  const c = aprmHistory[aprmHistory.length - 1];
+  const rodDelta = (p.rod != null && c.rod != null) ? Math.abs(c.rod - p.rod) : 0;
+  const recDelta = (p.r1 != null && c.r1 != null ? Math.abs(c.r1 - p.r1) : 0)
+                 + (p.r2 != null && c.r2 != null ? Math.abs(c.r2 - p.r2) : 0);
+  const perturbed = rodDelta > 0.1 || recDelta > 0.5;
+
+  // ── Classify ──
+  if (isAcceleratingDrop) {
+    behaviorVerdict = '📉 Accelerating Drop → Self-Circulating';
+    behaviorConfidence = 85;
+  } else if (flips >= 2 && amp > 1.0) {
+    behaviorVerdict = '🌀 Oscillating → Self-Circulating';
+    behaviorConfidence = 80;
+  } else if (perturbed && flips <= 1 && amp < 0.6) {
+    behaviorVerdict = '📉 Settling → Stable/Classic';
+    behaviorConfidence = 65;
+  } else if (flips === 0 && rates.length >= 3 &&
+             Math.abs(rates[rates.length-1]) > Math.abs(rates[0]) * 1.6 &&
+             rates.every(r => Math.abs(r) > floor) &&
+             (rates[rates.length-1] > 0) === (rates[0] > 0)) {
+    behaviorVerdict = '🚀 Runaway → RBMK';
+    behaviorConfidence = 55;
+  } else {
+    behaviorVerdict = 'Steady (no perturbation yet)';
+    behaviorConfidence = 0;
+  }
 }
 
 // ══════════════════════════════════════════════
@@ -474,17 +561,13 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
     sf += (7100 - pressure) * 0.0002;
   } else if (type === 'Self-Circulating') {
     sf += (pressure - 7100) * 0.0001;
-    
-    // ✅ NEW: Natural Circulation Decay (Matches game's -0.020%/s drop)
-    // The less recirculation you have, the more voids accumulate, dropping reactivity.
-    // At 0% recirc, this subtracts ~0.00025 from sf, causing the slow power drop.
+    // Natural Circulation Decay (Matches game's -0.020%/s drop)
     const natCircPenalty = (1.0 - (recirc / 100.0)) * 0.00025;
     sf -= natCircPenalty;
-    
   } else if (type === 'Stable') {
     sf += (pressure - 7100) * 0.00005;
   }
-  
+
   return Math.max(0.0001, sf);
 }
 
@@ -723,9 +806,6 @@ function addScheduleRow() {
   container.appendChild(row);
 }
 
-let activeCharts = [];
-let liveInterval = null;
-
 function runTransient() {
   if (!SNAPSHOT.sf) { showError('Please run the snapshot calculation first.'); return; }
 
@@ -872,6 +952,8 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
       sf += (7100 - pressure) * 0.0002;
     } else if (SNAPSHOT.type === 'Self-Circulating') {
       sf += (pressure - 7100) * 0.0001;
+      const natCircPenalty = (1.0 - (SNAPSHOT.recirc / 100.0)) * 0.00025;
+      sf -= natCircPenalty;
     } else if (SNAPSHOT.type === 'Stable') {
       sf += (pressure - 7100) * 0.00005;
     }
@@ -1078,6 +1160,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
       sf += (7100 - pressure) * 0.0002;
     } else if (snap.type === 'Self-Circulating') {
       sf += (pressure - 7100) * 0.0001;
+      const natCircPenalty = (1.0 - (snap.recirc / 100.0)) * 0.00025;
+      sf -= natCircPenalty;
     } else if (snap.type === 'Stable') {
       sf += (pressure - 7100) * 0.00005;
     }
@@ -1328,8 +1412,37 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     }
 
     const aprmNow = data.APRM;
+    const currentRod = data['Avg. Rod'];
+    const currentRecirc1 = data.Recirc1;
+    const currentRecirc2 = data.Recirc2;
+
+    // 1. Detect if Reactor is being touched
+    let touched = false;
+    if (prevRod !== null && currentRod !== null) {
+      if (Math.abs(currentRod - prevRod) > 0.1) touched = true;
+    }
+    if (prevRecirc1 !== null && currentRecirc1 !== null) {
+      if (Math.abs(currentRecirc1 - prevRecirc1) > 0.5) touched = true;
+    }
+    if (prevRecirc2 !== null && currentRecirc2 !== null) {
+      if (Math.abs(currentRecirc2 - prevRecirc2) > 0.5) touched = true;
+    }
+    
+    isReactorTouched = touched;
+
+    // 2. Calculate Pure Physics APRM Rate
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
+    
+    if (!touched && previousAPRM !== null && aprmNow !== null) {
+      purePhysicsAPRMRate = (aprmNow - previousAPRM) / 5;
+    }
+    
     previousAPRM = aprmNow;
+
+    // 3. Save current state for next loop
+    prevRod = currentRod;
+    prevRecirc1 = currentRecirc1;
+    prevRecirc2 = currentRecirc2;
 
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(2) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
@@ -1353,19 +1466,20 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const currentFuelVal = parseFloat(fuelInput.value);
 
     if (!lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        // ✅ FUEL GUARD: Prevent API glitch from resetting fuel to 100%
-        // If the API sends 100, but our calculator shows less than 99%, ignore it.
+        // FUEL GUARD
         if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
-            
-            // Flash a warning in the status box so you know it happened
-            const statusEl = document.getElementById('serverStatus');
-            if (statusEl) {
-                statusEl.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`;
-                statusEl.style.color = 'var(--yellow)';
+            if (status) {
+                status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`;
+                status.style.color = 'var(--yellow)';
             }
         } else {
             fuelInput.value = data.EstimatedFuel.toFixed(2);
+            // Clear glitch warning if fuel updates normally
+            if (status && status.textContent.includes('API glitch detected')) {
+                status.textContent = '';
+                status.style.color = 'var(--muted)';
+            }
         }
     }
 
@@ -1396,8 +1510,10 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     }
 
     // ══════════════════════════════════════════════
-    // Detect Reactor Type (With Manual Override)
+    // Detect Reactor Type (Recirc + Behavioral)
     // ══════════════════════════════════════════════
+    recordAndAnalyzeBehavior(data);
+
     const recirc1 = data.Recirc1 || 0;
     const recirc2 = data.Recirc2 || 0;
     const override = document.getElementById('autoTypeOverride').value;
@@ -1406,14 +1522,12 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (override !== 'Auto') {
       detectedType = override;
     } else {
-      if (recirc1 === 0 && recirc2 === 0) {
+      if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
+      else if (recirc1 > 80 || recirc2 > 80) detectedType = 'Stable';
+      else detectedType = 'Classic';
+
+      if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) {
         detectedType = 'Self-Circulating';
-      } else if (recirc1 > 80 || recirc2 > 80) {
-        detectedType = 'Stable';
-      } else if (data.Pressure && data.Pressure < 6500) {
-        detectedType = 'RBMK';
-      } else {
-        detectedType = 'Classic';
       }
     }
 
@@ -1429,6 +1543,29 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
       else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
       else typeEl.style.color = 'var(--accent)';
+    }
+
+    // Show the live behavior readout
+    const behEl = document.getElementById('liveBehaviorText');
+    if (behEl) {
+      behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
+      behEl.style.color = behaviorVerdict.includes('Self-Circ') ? 'var(--yellow)'
+                        : behaviorVerdict.includes('RBMK') ? 'var(--red)'
+                        : behaviorVerdict.includes('Stable') ? 'var(--green)' : 'var(--muted)';
+    }
+
+    // Update Operator Status UI
+    const statusEl = document.getElementById('reactorStatusText');
+    if (statusEl) {
+      if (isReactorTouched) {
+        statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable';
+        statusEl.style.color = 'var(--yellow)';
+        statusEl.style.borderColor = 'var(--yellow)';
+      } else {
+        statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`;
+        statusEl.style.color = 'var(--green)';
+        statusEl.style.borderColor = 'var(--green)';
+      }
     }
 
     updatePreviews();
