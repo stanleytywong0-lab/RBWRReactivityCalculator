@@ -200,10 +200,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     prevRecirc1 = currentRecirc1;
     prevRecirc2 = currentRecirc2;
 
-    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(2) + '%' : '—';
+    // ✅ Use 6 decimal places to show the raw JSON precision
+    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(6) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
-      rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta.toFixed(3)}%/s)`;
+      rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta.toFixed(6)}%/s)`;
       rateEl.style.color = aprmDelta > 0 ? 'var(--red)' : (aprmDelta < 0 ? 'var(--yellow)' : 'var(--muted)');
     } else { rateEl.textContent = ''; }
     
@@ -213,7 +214,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     // ✅ 3-Decimal Precision for better rate detection
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
     
-    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM.toFixed(3);
+    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM;
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
