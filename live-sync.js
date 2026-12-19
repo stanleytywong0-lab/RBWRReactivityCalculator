@@ -36,8 +36,9 @@ function simulateFuelBurn() {
   // ✅ Get the current APRM to scale the burn rate dynamically
   const currentAPRM = parseFloat(document.getElementById('aprm').value) || 0;
 
-  // Formula: Base Multiplier * (Current APRM / 100) * (100 / 11)
-  const burnRatePerHour = fuelBurnMultiplier * (currentAPRM / 100) * (100 / 11);
+  // ✅ Formula: Base Multiplier * (Current APRM / 100) * 10
+  // The game uses a time conversion of 10, not 9.09 (100/11)
+  const burnRatePerHour = fuelBurnMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
   currentFuel -= burnPerRealSecond;
