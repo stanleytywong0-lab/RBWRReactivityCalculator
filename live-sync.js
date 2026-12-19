@@ -32,14 +32,19 @@ function simulateFuelBurn() {
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
   if (isNaN(currentFuel) || currentFuel <= 0) return;
-  
-  const burnRatePerHour = fuelBurnMultiplier * (100 / 11);
+
+  // ✅ Get the current APRM to scale the burn rate dynamically
+  const currentAPRM = parseFloat(document.getElementById('aprm').value) || 0;
+
+  // Formula: Base Multiplier * (Current APRM / 100) * (100 / 11)
+  const burnRatePerHour = fuelBurnMultiplier * (currentAPRM / 100) * (100 / 11);
   const burnPerRealSecond = burnRatePerHour / 3600;
   
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
   fuelInput.value = currentFuel.toFixed(2);
+  
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
   
@@ -49,7 +54,7 @@ function simulateFuelBurn() {
   isLiveRefresh = false;
   
   const burnInfo = document.getElementById('fuelBurnInfo');
-  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (real time)`;
+  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
