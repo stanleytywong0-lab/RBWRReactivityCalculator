@@ -44,14 +44,13 @@ function simulateFuelBurn() {
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
-  // ✅ INITIALIZE OR READ FROM INPUT ONLY ONCE
+  // Initialize independent tracker on first tick
   if (simulatedFuelValue === null) {
     simulatedFuelValue = parseFloat(fuelInput.value);
-    console.log(`🔥 Burn Initialized | Starting Fuel: ${simulatedFuelValue}`);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // ✅ CALCULATE BURN USING INDEPENDENT TRACKER
+  // Calculate burn using independent tracker
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
@@ -59,30 +58,25 @@ function simulateFuelBurn() {
   simulatedFuelValue -= burnPerRealSecond;
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
-  // ✅ FORCE WRITE TO ALL DISPLAYS EVERY TICK
+  // Force write to all displays every tick
   const formattedFuel = simulatedFuelValue.toFixed(2);
   
-  // 1. Force update hidden manual input
+  // 1. Update hidden manual input
   fuelInput.value = formattedFuel;
   
-  // 2. Force update card display
+  // 2. Update card display
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // 3. ✅ SAFE UPDATE of dynamic display WITH DEBUG LOG
+  // 3. Update dynamic display next to burn rate
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
   if (dynDisplay) {
     dynDisplay.textContent = formattedFuel + '%';
-    console.log(`✅ Display Updated | Input: ${formattedFuel} | Display: ${dynDisplay.textContent}`);
-    
-    // Visual flash to confirm update
+    // Subtle visual flash to confirm update without console spam
     dynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { 
       if(dynDisplay) dynDisplay.style.borderColor = 'var(--accent)'; 
     }, 200);
-  } else {
-    // ⚠️ THIS WILL APPEAR IF THE ELEMENT DOESN'T EXIST
-    console.error(`❌ CRITICAL: #dynamicFuelDisplay NOT FOUND! Cannot update display.`);
   }
   
   // 4. Update burn rate text
