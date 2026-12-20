@@ -7,6 +7,14 @@ function switchInputMode(mode) {
   const btnManual = document.getElementById('btnManual');
   const btnAuto = document.getElementById('btnAuto');
 
+  // Get all burn control elements
+  const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
+  const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
+  const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
+  const autoBurnBtn = document.getElementById('fuelBurnBtn');
+  const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
+  const autoBurnInfo = document.getElementById('fuelBurnInfo');
+
   if (mode === 'manual') {
     manualSection.style.display = 'block';
     autoSection.style.display = 'none';
@@ -14,8 +22,18 @@ function switchInputMode(mode) {
     btnManual.style.color = 'white';
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
+    
+    // ✅ SHOW MANUAL BURN CONTROLS, HIDE AUTO BURN CONTROLS
+    if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
+    if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
+    if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
+    
+    if (autoBurnBtn) autoBurnBtn.style.display = 'none';
+    if (autoDynDisplay) autoDynDisplay.style.display = 'none';
+    if (autoBurnInfo) autoBurnInfo.style.display = 'none';
+    
     stopLiveUpdates();
-    stopFuelBurnSimulation();
+    // Don't stop fuel burn — let it continue across mode switches!
   } else {
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
@@ -24,13 +42,21 @@ function switchInputMode(mode) {
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
     
-    // ✅ HIDE AUTO-BURN CONTROLS WHEN ENTERING AUTO MODE (sync defaults to ON)
-    const burnBtn = document.getElementById('fuelBurnBtn');
-    const dynDisplay = document.getElementById('dynamicFuelDisplay');
-    const burnInfo = document.getElementById('fuelBurnInfo');
-    if (burnBtn) burnBtn.style.display = 'none';
-    if (dynDisplay) dynDisplay.style.display = 'none';
-    if (burnInfo) burnInfo.style.display = 'none';
+    // ✅ HIDE MANUAL BURN CONTROLS, SHOW AUTO BURN CONTROLS (if fuel is locked)
+    if (manualBurnBtn) manualBurnBtn.style.display = 'none';
+    if (manualDynDisplay) manualDynDisplay.style.display = 'none';
+    if (manualBurnInfo) manualBurnInfo.style.display = 'none';
+    
+    // Auto controls only visible when fuel is locked
+    if (lockedFields.fuel) {
+      if (autoBurnBtn) autoBurnBtn.style.display = 'inline-block';
+      if (autoDynDisplay) autoDynDisplay.style.display = 'inline-block';
+      if (autoBurnInfo) autoBurnInfo.style.display = 'inline-block';
+    } else {
+      if (autoBurnBtn) autoBurnBtn.style.display = 'none';
+      if (autoDynDisplay) autoDynDisplay.style.display = 'none';
+      if (autoBurnInfo) autoBurnInfo.style.display = 'none';
+    }
   }
 }
 
