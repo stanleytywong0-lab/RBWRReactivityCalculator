@@ -44,13 +44,11 @@ function simulateFuelBurn() {
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
-  // Initialize independent tracker on first tick
   if (simulatedFuelValue === null) {
     simulatedFuelValue = parseFloat(fuelInput.value);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // Calculate burn using independent tracker
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
@@ -58,30 +56,40 @@ function simulateFuelBurn() {
   simulatedFuelValue -= burnPerRealSecond;
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
-  // Force write to all displays every tick
   const formattedFuel = simulatedFuelValue.toFixed(2);
   
-  // 1. Update hidden manual input
+  // Update hidden manual input
   fuelInput.value = formattedFuel;
   
-  // 2. Update card display
+  // Update card display (Auto mode)
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // 3. Update dynamic display next to burn rate
-  const dynDisplay = document.getElementById('dynamicFuelDisplay');
-  if (dynDisplay) {
-    dynDisplay.textContent = formattedFuel + '%';
-    // Subtle visual flash to confirm update without console spam
-    dynDisplay.style.borderColor = 'var(--green)';
+  // ✅ UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
+  const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
+  if (manualDynDisplay) {
+    manualDynDisplay.textContent = formattedFuel + '%';
+    manualDynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { 
-      if(dynDisplay) dynDisplay.style.borderColor = 'var(--accent)'; 
+      if(manualDynDisplay) manualDynDisplay.style.borderColor = 'var(--accent)'; 
     }, 200);
   }
   
-  // 4. Update burn rate text
-  const burnInfo = document.getElementById('fuelBurnInfo');
-  if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
+  const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
+  if (autoDynDisplay) {
+    autoDynDisplay.textContent = formattedFuel + '%';
+    autoDynDisplay.style.borderColor = 'var(--green)';
+    setTimeout(() => { 
+      if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; 
+    }, 200);
+  }
+  
+  // Update burn rate text for BOTH modes
+  const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
+  if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(1)}%`;
+  
+  const autoBurnInfo = document.getElementById('fuelBurnInfo');
+  if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
