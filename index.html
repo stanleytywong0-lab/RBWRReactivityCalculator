@@ -57,7 +57,7 @@
       <div class="grid">
         <div class="field">
           <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="aprm" value="80" min="0" max="100" step="0.1">
+          <input type="number" id="aprm" value="80" min="0" max="100" step="0.001">
           <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
         </div>
         <div class="field">
@@ -77,13 +77,15 @@
           <input type="number" id="rods" value="60" min="0" max="100" step="0.1">
           <div class="derived">0% = fully in · 100% = fully out</div>
         </div>
+        
+        <!-- ✅ CONFIRM FUEL BUTTON IS HERE INSIDE THE FIELD DIV -->
         <div class="field">
           <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
           <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
-          <!-- ✅ NEW: Confirm Fuel Button -->
           <button id="confirmFuelBtn" onclick="toggleConfirmFuel()" style="margin-top: 6px; padding: 8px; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 4px; cursor: pointer; font-size: 0.8rem; width: 100%;">🔓 Unconfirmed - Click to Lock & Simulate</button>
           <div class="derived">Percentage of original fuel</div>
         </div>
+
         <div class="field">
           <label for="xenon">Xenon Poisoning (%) <span class="hint">[0–100]</span></label>
           <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
@@ -144,12 +146,13 @@
 
       <!-- Row 2: Detected Reactor Type (FULL WIDTH) -->
       <div id="liveDetectedType">Detected Reactor Type: —</div>
+
       <!-- Behavior Display -->
-      <div id="liveBehaviorText" style="text-align:center; font-family:'Consolas',monospace; font-size:0.8rem; margin-bottom:12px; color:var(--muted);">Behavior: —
-      </div>
+      <div id="liveBehaviorText" style="text-align:center; font-family:'Consolas',monospace; font-size:0.8rem; margin-bottom:12px; color:var(--muted);">Behavior: —</div>
+
       <!-- Operator Status Display -->
-      <div id="reactorStatusText" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 8px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);">Status: Waiting for data...
-      </div>
+      <div id="reactorStatusText" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 8px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);">Status: Waiting for data...</div>
+
       <!-- Row 3: Missing Data Warning (FULL WIDTH) -->
       <div id="liveDataWarning"></div>
 
@@ -161,7 +164,7 @@
         </select>
       </div>
 
-      <!-- Row 5: Unit Selector + Force Type Override + Load Button -->
+      <!-- Row 5: Unit Selector + Force Type Override + Toggle + Load Button -->
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
@@ -178,9 +181,9 @@
             <option value="RBMK">RBMK</option>
           </select>
         </div>
+
         <!-- Type Detection Toggle -->
-        <button id="typeDetectToggleBtn" onclick="toggleTypeDetection()" style="padding: 6px 12px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">🔍 Detect: ON
-        </button>
+        <button id="typeDetectToggleBtn" onclick="toggleTypeDetection()" style="padding: 6px 12px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">🔍 Detect: ON</button>
 
         <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
@@ -191,7 +194,7 @@
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
-      <!-- Row 7: Fuel Auto-Burn (Hidden by default, shown when Fuel is locked) -->
+      <!-- Row 7: Fuel Auto-Burn (Hidden by default, shown when Fuel is confirmed) -->
       <div id="fuelBurnContainer" style="display: none; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
         <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
@@ -348,9 +351,9 @@
   </footer>
 </div>
 
-  <!-- Order matters! Math loads first, then UI, then Live Sync -->
-  <script src="math-engine.js"></script>
-  <script src="ui-and-sim.js"></script>
-  <script src="live-sync.js"></script>
+<!-- Order matters! Math loads first, then UI, then Live Sync -->
+<script src="math-engine.js"></script>
+<script src="ui-and-sim.js"></script>
+<script src="live-sync.js"></script>
 </body>
 </html>
