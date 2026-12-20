@@ -36,11 +36,8 @@ function toggleConfirmFuel() {
     btn.style.color = 'white';
     btn.style.borderColor = 'var(--green)';
     
-    // Also show the auto-burn toggle since fuel is now locked for simulation
-    const burnContainer = document.getElementById('fuelBurnContainer');
-    if (burnContainer && !fuelBurnEnabled) {
-      burnContainer.style.display = 'flex'; 
-    }
+    // Auto-enable burn simulation when confirmed
+    if (!fuelBurnEnabled) toggleFuelBurn();
   } else {
     btn.textContent = '🔓 Unconfirmed - Click to Lock & Simulate';
     btn.style.background = 'var(--panel-2)';
