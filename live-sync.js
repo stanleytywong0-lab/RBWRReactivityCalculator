@@ -29,29 +29,36 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  // ✅ Only run if Fuel Auto-Burn is currently turned ON
   if (!fuelBurnEnabled) return; 
 
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
-  if (isNaN(currentFuel) || currentFuel <= 0) return;
+  
+  // ✅ DEBUG: Log exactly what we're reading
+  const aprmRaw = document.getElementById('aprm').value;
+  const currentAPRM = parseFloat(aprmRaw) || 0;
+  
+  console.log(`🔥 Burn Tick | Fuel: ${currentFuel} | APRM Raw: "${aprmRaw}" | APRM Parsed: ${currentAPRM}`);
 
-  const currentAPRM = parseFloat(document.getElementById('aprm').value) || 0;
+  if (isNaN(currentFuel) || currentFuel <= 0) {
+    console.warn('⚠️ Fuel is NaN or <= 0, stopping burn');
+    return;
+  }
+
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
+  console.log(`   → Burn Rate: ${burnRatePerHour.toFixed(4)}%/hr | Burn/sec: ${burnPerRealSecond.toFixed(6)}`);
+  
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  // Update manual input for math
   fuelInput.value = currentFuel.toFixed(2);
   
-  // Update card if locked
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
 
-  // ✅ THIS LINE UPDATES THE BLUE BOX NEXT TO BURN RATE
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
   if (dynDisplay) dynDisplay.textContent = currentFuel.toFixed(2) + '%';
   
