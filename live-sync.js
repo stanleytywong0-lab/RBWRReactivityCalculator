@@ -36,47 +36,50 @@ function stopFuelBurnSimulation() {
 function simulateFuelBurn() {
   if (!fuelBurnEnabled) return; 
 
-  // ✅ READ CURRENT FUEL DIRECTLY FROM INPUT
   const fuelInput = document.getElementById('fuel');
-  let currentFuel = parseFloat(fuelInput.value);
-  
-  // ✅ READ APRM DIRECTLY (don't rely on getVal which might trigger events)
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
-  if (isNaN(currentFuel) || currentFuel <= 0) return;
-
-  // ✅ CALCULATE BURN
+  // ✅ INITIALIZE OR READ FROM INPUT ONLY ONCE
+  if (simulatedFuelValue === null) {
+    simulatedFuelValue = parseFloat(fuelInput.value);
+    console.log(`🔥 Burn Initialized | Starting Fuel: ${simulatedFuelValue}`);
+    if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
+  }
+  
+  // ✅ CALCULATE BURN USING INDEPENDENT TRACKER
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
-  currentFuel -= burnPerRealSecond;
-  currentFuel = Math.max(0, currentFuel);
+  simulatedFuelValue -= burnPerRealSecond;
+  simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
-  // ✅ FORCE UPDATE ALL DISPLAYS WITHOUT TRIGGERING ANY OTHER FUNCTIONS
-  const formattedFuel = currentFuel.toFixed(2);
+  // ✅ FORCE WRITE TO ALL DISPLAYS EVERY TICK
+  const formattedFuel = simulatedFuelValue.toFixed(2);
   
-  // 1. Update hidden manual input (silently)
+  // 1. Force update hidden manual input
   fuelInput.value = formattedFuel;
   
-  // 2. Update card display (if locked)
+  // 2. Force update card display
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // 3. ✅ FORCE update the dynamic display NEXT TO BURN RATE
+  // 3. ✅ SAFE UPDATE of dynamic display WITH DEBUG LOG
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
   if (dynDisplay) {
     dynDisplay.textContent = formattedFuel + '%';
+    console.log(`✅ Display Updated | Input: ${formattedFuel} | Display: ${dynDisplay.textContent}`);
+    
     // Visual flash to confirm update
     dynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { 
       if(dynDisplay) dynDisplay.style.borderColor = 'var(--accent)'; 
     }, 200);
+  } else {
+    // ⚠️ THIS WILL APPEAR IF THE ELEMENT DOESN'T EXIST
+    console.error(`❌ CRITICAL: #dynamicFuelDisplay NOT FOUND! Cannot update display.`);
   }
-  
-  // ✅ DO NOT CALL updatePreviews() OR calculateSnapshot() AT ALL
-  // These functions read from #fuel and will overwrite our value
   
   // 4. Update burn rate text
   const burnInfo = document.getElementById('fuelBurnInfo');
