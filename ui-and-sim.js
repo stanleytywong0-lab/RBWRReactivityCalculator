@@ -7,7 +7,6 @@ function switchInputMode(mode) {
   const btnManual = document.getElementById('btnManual');
   const btnAuto = document.getElementById('btnAuto');
 
-  // Get all burn control elements
   const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
@@ -23,7 +22,6 @@ function switchInputMode(mode) {
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     
-    // ✅ SHOW MANUAL BURN CONTROLS, HIDE AUTO BURN CONTROLS
     if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
     if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
     if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
@@ -33,7 +31,6 @@ function switchInputMode(mode) {
     if (autoBurnInfo) autoBurnInfo.style.display = 'none';
     
     stopLiveUpdates();
-    // Don't stop fuel burn — let it continue across mode switches!
   } else {
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
@@ -42,12 +39,10 @@ function switchInputMode(mode) {
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
     
-    // ✅ HIDE MANUAL BURN CONTROLS, SHOW AUTO BURN CONTROLS (if fuel is locked)
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
     if (manualBurnInfo) manualBurnInfo.style.display = 'none';
     
-    // Auto controls only visible when fuel is locked
     if (lockedFields.fuel) {
       if (autoBurnBtn) autoBurnBtn.style.display = 'inline-block';
       if (autoDynDisplay) autoDynDisplay.style.display = 'inline-block';
@@ -81,7 +76,6 @@ function toggleFieldLock(field) {
     }
   }
 
-  // ✅ CONTROL AUTO-BURN BUTTON VISIBILITY BASED ON FUEL SYNC STATE
   if (field === 'fuel') {
     const burnBtn = document.getElementById('fuelBurnBtn');
     const dynDisplay = document.getElementById('dynamicFuelDisplay');
@@ -156,13 +150,9 @@ function toggleTypeDetection() {
   }
 }
 
-// ══════════════════════════════════════════════
-// UNIFIED FUEL BURN TOGGLE
-// ══════════════════════════════════════════════
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
   
-  // ✅ UPDATE BOTH MANUAL AND AUTO BUTTONS IDENTICALLY
   const btns = [
     document.getElementById('manualFuelBurnBtn'),
     document.getElementById('fuelBurnBtn')
@@ -183,16 +173,10 @@ function toggleFuelBurn() {
     }
   });
 
-  if (fuelBurnEnabled) {
-    startFuelBurnSimulation();
-  } else {
-    stopFuelBurnSimulation();
-  }
+  if (fuelBurnEnabled) startFuelBurnSimulation();
+  else stopFuelBurnSimulation();
 }
 
-// ══════════════════════════════════════════════
-// REACTOR TYPE & PREVIEW UI
-// ══════════════════════════════════════════════
 function onReactorTypeChange() {
   const type = document.getElementById('reactorType').value;
   const natEl = document.getElementById('natCircOut');
@@ -246,7 +230,7 @@ function updateRealTimePreview() {
 }
 
 function updatePreviews() {
-  if (fuelBurnEnabled) return; // ← GUARD: Prevent overwrite during burn
+  if (fuelBurnEnabled) return;
   
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
@@ -282,9 +266,6 @@ function updatePreviews() {
 });
 document.getElementById('minutes').addEventListener('input', updateRealTimePreview);
 
-// ══════════════════════════════════════════════
-// SAVE & RESET
-// ══════════════════════════════════════════════
 function clearInputs() {
   ['aprm', 'recirc', 'temp', 'rods', 'fuel', 'xenon', 'pressure'].forEach(id => {
     const el = document.getElementById(id);
@@ -378,11 +359,8 @@ function checkSaveOnLoad() {
   }
 }
 
-// ══════════════════════════════════════════════
-// SNAPSHOT CALCULATION
-// ══════════════════════════════════════════════
 function calculateSnapshot() {
-  if (fuelBurnEnabled) return; // ← GUARD: Prevent overwrite during burn
+  if (fuelBurnEnabled) return;
   
   hideError();
   const type = document.getElementById('reactorType').value;
@@ -537,9 +515,6 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   return html;
 }
 
-// ══════════════════════════════════════════════
-// TRANSIENT SIMULATION LOGIC
-// ══════════════════════════════════════════════
 function showTransientPanel() {
   document.getElementById('transientPanel').classList.add('visible');
   document.getElementById('transientPanel').scrollIntoView({ behavior: 'smooth' });
@@ -868,7 +843,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     <div class="graph-title" style="color: var(--purple);">1. Iodine Concentration (%)</div><div class="graph-container"><canvas id="chartIodine"></canvas></div>
     <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div><div class="graph-container"><canvas id="chartXenon"></canvas></div>
     <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s)</div><div class="graph-container"><canvas id="chartPeriod"></canvas></div>
-    <!-- ✅ NEW: Fuel Remaining Graph -->
     <div class="graph-title" style="color: var(--orange);">4. Fuel Remaining (%)</div><div class="graph-container"><canvas id="chartFuel"></canvas></div>
   </div>`;
 
@@ -922,8 +896,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const stepSize = Math.max(1, Math.floor(history.length / 200));
   const startFuel = parseFloat(document.getElementById('fuel').value) || 54.21;
   
-  // ✅ READ BURN SPEED FROM TRANSIENT DROPDOWN
-  const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.80;
+  // ✅ USE 0.795 AS TRANSIENT DEFAULT
+  const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.795;
   
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
@@ -932,7 +906,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     const p = periodAt(i);
     periodData.push(isFinite(p) ? Math.max(-500, Math.min(500, p)) : 500);
     
-    // ✅ Calculate cumulative fuel burn using SELECTED multiplier
     const cumulativePower = history.slice(0, i + stepSize).reduce((sum, h) => sum + h.power, 0);
     const avgPower = cumulativePower / (i + stepSize);
     const hoursElapsed = (i + stepSize) / 3600;
@@ -945,7 +918,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Iodine (%)') }));
   activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Xenon (%)') }));
   activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Period (s)') }));
-  // ✅ Add Fuel Chart
   activeCharts.push(new Chart(document.getElementById('chartFuel').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: fuelData, borderColor: '#ff8c42', backgroundColor: 'rgba(255,140,66,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Fuel (%)') }));
 }
 
