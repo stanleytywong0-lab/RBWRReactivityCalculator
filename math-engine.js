@@ -14,7 +14,6 @@ const MODE_CONSTANTS = {
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 // State flags
-let fuelConfirmed = false; // Tracks if user has confirmed their manual fuel input
 let liveUpdateInterval = null;
 let liveUpdateActive = false;
 let lastUpdatedAt = null;
