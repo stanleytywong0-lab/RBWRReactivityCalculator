@@ -78,10 +78,19 @@
           <div class="derived">0% = fully in · 100% = fully out</div>
         </div>
         
-        <div class="field">
+        <div class="field" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 4px;">
           <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
           <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
           <div class="derived">Percentage of original fuel</div>
+          
+          <!-- ✅ MANUAL MODE AUTO-BURN CONTROLS -->
+          <div id="manualBurnControls" style="display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap;">
+            <button id="manualFuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 6px 12px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem;">🔥 Fuel Auto-Burn: OFF</button>
+            
+            <span id="manualDynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 0.95rem; font-weight: bold; color: var(--accent); padding: 3px 6px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent);">—</span>
+            
+            <span id="manualFuelBurnInfo" style="font-size: 0.75rem; color: var(--muted);"></span>
+          </div>
         </div>
 
         <div class="field">
