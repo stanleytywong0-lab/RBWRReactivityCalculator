@@ -29,17 +29,14 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  // ✅ Allow simulation to run ONLY when fuel is locked (prevents API overwrite)
-  if (!lockedFields.fuel) return; 
+  // ✅ Only run if fuel has been CONFIRMED by user
+  if (!fuelConfirmed) return; 
 
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
   if (isNaN(currentFuel) || currentFuel <= 0) return;
 
-  // Get the current APRM to scale the burn rate dynamically
   const currentAPRM = parseFloat(document.getElementById('aprm').value) || 0;
-
-  // Formula: 0.54 (Game Default) * (Current APRM / 100) * 10 (Game Time Constant)
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
@@ -47,11 +44,9 @@ function simulateFuelBurn() {
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  // ✅ FORCE update the manual input box directly
-  // Using .value assignment bypasses any UI restrictions from the locked state
+  // ✅ Directly update the manual input box
   fuelInput.value = currentFuel.toFixed(2);
   
-  // Also update the card display so both stay in sync
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
   
