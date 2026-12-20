@@ -21,11 +21,16 @@ function toggleFuelBurn() {
 }
 
 function startFuelBurnSimulation() {
+  // Clear any existing interval first to prevent duplicates
+  if (fuelBurnInterval) clearInterval(fuelBurnInterval);
   fuelBurnInterval = setInterval(() => { simulateFuelBurn(); }, 1000);
 }
 
 function stopFuelBurnSimulation() {
-  if (fuelBurnInterval) { clearInterval(fuelBurnInterval); fuelBurnInterval = null; }
+  if (fuelBurnInterval) { 
+    clearInterval(fuelBurnInterval); 
+    fuelBurnInterval = null; 
+  }
 }
 
 function simulateFuelBurn() {
@@ -60,7 +65,7 @@ function simulateFuelBurn() {
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
   if (dynDisplay) {
     dynDisplay.textContent = formattedFuel + '%';
-    // Add a visual flash to confirm it updated
+    // Visual flash to confirm update
     dynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { 
       if(dynDisplay) dynDisplay.style.borderColor = 'var(--accent)'; 
@@ -244,7 +249,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     
-    // ✅ NEVER overwrite fuel if Auto-Burn is currently running
+    // ✅ NEVER overwrite fuel if Auto-Burn is currently running OR if sync is locked
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
 
@@ -338,10 +343,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
     }
 
-    updatePreviews();
-    isLiveRefresh = true;
-    calculateSnapshot();
-    isLiveRefresh = false;
+    // ✅ ONLY update previews/snapshot if NOT burning fuel
+    if (!fuelBurnEnabled) {
+      updatePreviews();
+      isLiveRefresh = true;
+      calculateSnapshot();
+      isLiveRefresh = false;
+    }
 
     if (dynamicSimRunning) { simIodine = (data.Iodine * 100) / 100.0; simXenon = (data.Xenon * 100) / 100.0; }
     else if (staticTransientActive) { reRunStaticTransient(); }
