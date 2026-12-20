@@ -232,8 +232,16 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    if (data['Fuel Burn (default 0.54)'] !== null && data['Fuel Burn (default 0.54)'] !== undefined) {
-      updateFuelBurnMultiplier(data['Fuel Burn (default 0.54)']);
+    // ✅ READ MULTIPLIER FROM API FIRST
+    if (data['Fuel Burn (default 0.54)'] != null && data['Fuel Burn (default 0.54)'] != undefined) {
+        updateFuelBurnMultiplier(data['Fuel Burn (default 0.54)']);
+        
+        // ✅ FORCE OVERRIDE FOR UNIT 1 NORMAL SPEED
+        // API sends 0.54, but U1 Normal actually uses 0.80
+        if (currentLiveUnit === 'Unit1' && fuelBurnMultiplier === 0.54) {
+            console.warn('[Burn Override] API sent 0.54 for U1, but Normal speed is 0.80. Forcing override.');
+            fuelBurnMultiplier = 0.80;
+        }
     }
 
     const aprmNow = data.APRM;
