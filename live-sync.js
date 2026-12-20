@@ -230,7 +230,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
 
-    if (!lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
+    // ✅ NEVER overwrite fuel if user has confirmed it for simulation
+    if (!fuelConfirmed && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
             if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
