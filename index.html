@@ -78,6 +78,7 @@
           <div class="derived">0% = fully in · 100% = fully out</div>
         </div>
         
+        <!-- ✅ FUEL FIELD WITH MANUAL AUTO-BURN CONTROLS -->
         <div class="field" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 4px;">
           <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
           <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
@@ -201,10 +202,11 @@
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
-      <!-- ✅ Row 7: Always present in DOM, visibility controlled by JS -->
+      <!-- ✅ Row 7: Fuel Auto-Burn + Dynamic Fuel Display -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; display: none;">🔥 Fuel Auto-Burn: OFF</button>
         
+        <!-- Live Dynamic Fuel Value Next to Burn Rate -->
         <span id="dynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 1.1rem; font-weight: bold; color: var(--accent); padding: 4px 8px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent); display: none;">—</span>
         
         <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted); display: none;"></span>
@@ -284,6 +286,17 @@
         <label for="minutes">Simulate Duration <span id="durLabel" class="hint">(game-min)</span></label>
         <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
         <div class="derived" id="realTimeOut">≈ 330 real-sec (5.50 real-min)</div>
+      </div>
+      
+      <!-- ✅ NEW: Transient Fuel Burn Speed Selector -->
+      <div class="field">
+        <label for="transientBurnSpeed">Transient Fuel Burn Speed</label>
+        <select id="transientBurnSpeed">
+          <option value="0.36">Slow</option>
+          <option value="0.54" selected>Normal</option>
+          <option value="0.81">Fast</option>
+        </select>
+        <div class="derived">Multiplier used for transient fuel depletion graph</div>
       </div>
     </div>
 
