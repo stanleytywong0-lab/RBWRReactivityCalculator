@@ -6,7 +6,6 @@ let simulatedFuelValue = null; // ✅ Independent fuel tracker
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
   
-  // ✅ UPDATE BOTH MANUAL AND AUTO BUTTONS IDENTICALLY
   const btns = [
     document.getElementById('manualFuelBurnBtn'),
     document.getElementById('fuelBurnBtn')
@@ -27,15 +26,11 @@ function toggleFuelBurn() {
     }
   });
 
-  if (fuelBurnEnabled) {
-    startFuelBurnSimulation();
-  } else {
-    stopFuelBurnSimulation();
-  }
+  if (fuelBurnEnabled) startFuelBurnSimulation();
+  else stopFuelBurnSimulation();
 }
 
 function startFuelBurnSimulation() {
-  // Clear any existing interval first to prevent duplicates
   if (fuelBurnInterval) clearInterval(fuelBurnInterval);
   fuelBurnInterval = setInterval(() => { simulateFuelBurn(); }, 1000);
 }
@@ -45,7 +40,7 @@ function stopFuelBurnSimulation() {
     clearInterval(fuelBurnInterval); 
     fuelBurnInterval = null; 
   }
-  simulatedFuelValue = null; // ✅ Reset tracker when burning stops
+  simulatedFuelValue = null;
 }
 
 function simulateFuelBurn() {
@@ -55,32 +50,26 @@ function simulateFuelBurn() {
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
-  // Initialize independent tracker on first tick
   if (simulatedFuelValue === null) {
     simulatedFuelValue = parseFloat(fuelInput.value);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // ✅ USE DYNAMIC MULTIPLIER FROM API
-  // If API hasn't sent it yet, default to 0.80 (U1 Normal) instead of 0.54
-  const baseMultiplier = fuelBurnMultiplier || 0.80; 
+  // ✅ FORCED MULTIPLIER - BYPASSES API VALUE COMPLETELY
+  const baseMultiplier = 0.795; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
   simulatedFuelValue -= burnPerRealSecond;
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
-  // Force write to all displays every tick
   const formattedFuel = simulatedFuelValue.toFixed(2);
   
-  // 1. Update hidden manual input
   fuelInput.value = formattedFuel;
   
-  // 2. Update card display (Auto mode)
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // 3. UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   if (manualDynDisplay) {
     manualDynDisplay.textContent = formattedFuel + '%';
@@ -99,7 +88,6 @@ function simulateFuelBurn() {
     }, 200);
   }
   
-  // 4. Update burn rate text for BOTH modes
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
   if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(1)}%`;
   
@@ -108,7 +96,8 @@ function simulateFuelBurn() {
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
-  fuelBurnMultiplier = newMultiplier;
+  // ✅ IGNORE API VALUE - ALWAYS USE CORRECTED MULTIPLIER
+  fuelBurnMultiplier = 0.795;
 }
 
 // ══════════════════════════════════════════════
@@ -232,17 +221,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // ✅ READ MULTIPLIER FROM API FIRST
-    if (data['Fuel Burn (default 0.54)'] != null && data['Fuel Burn (default 0.54)'] != undefined) {
-        updateFuelBurnMultiplier(data['Fuel Burn (default 0.54)']);
-        
-        // ✅ FORCE OVERRIDE FOR UNIT 1 NORMAL SPEED
-        // API sends 0.54, but U1 Normal actually uses 0.80
-        if (currentLiveUnit === 'Unit1' && fuelBurnMultiplier === 0.54) {
-            console.warn('[Burn Override] API sent 0.54 for U1, but Normal speed is 0.80. Forcing override.');
-            fuelBurnMultiplier = 0.80;
-        }
-    }
+    // ✅ FORCE SET MULTIPLIER TO 0.795 REGARDLESS OF API VALUE
+    updateFuelBurnMultiplier(0.795);
 
     const aprmNow = data.APRM;
     const currentRod = data['Avg. Rod'];
@@ -263,7 +243,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     prevRecirc1 = currentRecirc1;
     prevRecirc2 = currentRecirc2;
 
-    // ✅ Use raw full-precision JSON numbers
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
@@ -276,13 +255,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // ✅ Pass exact raw JSON number to math engine
     if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM;
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     
-    // ✅ NEVER overwrite fuel if Auto-Burn is currently running OR if sync is locked
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
 
@@ -314,9 +291,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ══════════════════════════════════════════════
-    // Detect Reactor Type (Recirc + Behavioral + Toggle)
-    // ══════════════════════════════════════════════
     if (typeDetectionEnabled) {
       recordAndAnalyzeBehavior(data);
 
@@ -325,7 +299,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       const nextRecirc = data.estimated_next_recirc;
       const override = document.getElementById('autoTypeOverride').value;
       
-      // Check for Shutdown/SCRAM state
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
       
@@ -334,11 +307,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (override !== 'Auto') {
         detectedType = override;
       } else {
-        // ✅ If SCRAMmed or APRM < 5, ignore recirculation and default to Classic
         if (isScrammed || isLowPower) {
           detectedType = 'Classic'; 
         } else {
-          // Normal detection logic (only runs if reactor is active)
           if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
           else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
           else detectedType = 'Classic'; 
@@ -376,7 +347,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
     }
 
-    // ✅ ONLY update previews/snapshot if NOT burning fuel
     if (!fuelBurnEnabled) {
       updatePreviews();
       isLiveRefresh = true;
@@ -418,7 +388,6 @@ function startLiveUpdates() {
   btn.style.color = 'white';
   btn.style.borderColor = 'var(--green)';
 
-  // ✅ 5-SECOND UPDATE INTERVAL
   liveUpdateInterval = setInterval(() => { loadServerState(currentLiveJobId, currentLiveUnit, true); }, 5000);
 
   lastUpdatedInterval = setInterval(() => {
