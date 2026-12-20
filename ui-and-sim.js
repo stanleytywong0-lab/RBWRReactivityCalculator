@@ -26,29 +26,6 @@ function switchInputMode(mode) {
   }
 }
 
-function toggleConfirmFuel() {
-  fuelConfirmed = !fuelConfirmed;
-  const btn = document.getElementById('confirmFuelBtn');
-  
-  if (fuelConfirmed) {
-    btn.textContent = '🔒 Confirmed - Auto-Burn Active';
-    btn.style.background = 'var(--green)';
-    btn.style.color = 'white';
-    btn.style.borderColor = 'var(--green)';
-    
-    // Auto-enable burn simulation when confirmed
-    if (!fuelBurnEnabled) toggleFuelBurn();
-  } else {
-    btn.textContent = '🔓 Unconfirmed - Click to Lock & Simulate';
-    btn.style.background = 'var(--panel-2)';
-    btn.style.color = 'var(--text)';
-    btn.style.borderColor = 'var(--border)';
-    
-    // Stop auto-burn when unconfirmed
-    if (fuelBurnEnabled) toggleFuelBurn();
-  }
-}
-
 function toggleFieldLock(field) {
   lockedFields[field] = !lockedFields[field];
   const btn = document.getElementById(`lockBtn_${field}`);
@@ -70,6 +47,7 @@ function toggleFieldLock(field) {
     }
   }
 
+  // Show/hide fuel burn container based on lock state
   if (field === 'fuel') {
     const burnContainer = document.getElementById('fuelBurnContainer');
     if (burnContainer) {
