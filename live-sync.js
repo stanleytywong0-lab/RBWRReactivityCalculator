@@ -36,14 +36,17 @@ function stopFuelBurnSimulation() {
 function simulateFuelBurn() {
   if (!fuelBurnEnabled) return; 
 
+  // ✅ READ CURRENT FUEL DIRECTLY FROM INPUT
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
   
+  // ✅ READ APRM DIRECTLY (don't rely on getVal which might trigger events)
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
   if (isNaN(currentFuel) || currentFuel <= 0) return;
 
+  // ✅ CALCULATE BURN
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
@@ -51,13 +54,13 @@ function simulateFuelBurn() {
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  // ✅ FORCE update ALL displays immediately
+  // ✅ FORCE UPDATE ALL DISPLAYS WITHOUT TRIGGERING ANY OTHER FUNCTIONS
   const formattedFuel = currentFuel.toFixed(2);
   
-  // 1. Update hidden manual input
+  // 1. Update hidden manual input (silently)
   fuelInput.value = formattedFuel;
   
-  // 2. Update card display
+  // 2. Update card display (if locked)
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
@@ -72,12 +75,10 @@ function simulateFuelBurn() {
     }, 200);
   }
   
-  // ✅ SKIP preview/snapshot updates during burn to prevent overwrite
-  // updatePreviews();
-  // isLiveRefresh = true;
-  // calculateSnapshot();
-  // isLiveRefresh = false;
+  // ✅ DO NOT CALL updatePreviews() OR calculateSnapshot() AT ALL
+  // These functions read from #fuel and will overwrite our value
   
+  // 4. Update burn rate text
   const burnInfo = document.getElementById('fuelBurnInfo');
   if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
 }
