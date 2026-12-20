@@ -79,6 +79,9 @@ header p {
   letter-spacing: 0.5px;
 }
 
+/* ══════════════════════════════════════════════
+   GRID & FIELD LAYOUT FIXES
+   ══════════════════════════════════════════════ */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -86,9 +89,10 @@ header p {
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: flex !important;       /* Forces vertical stacking inside the grid cell */
+  flex-direction: column !important; 
+  gap: 6px;                       /* Consistent spacing between label/input/button */
+  width: 100%;                    /* Ensures it fills the entire grid column */
 }
 
 .field label {
@@ -130,6 +134,31 @@ header p {
   font-family: 'Consolas', monospace;
 }
 
+/* ══════════════════════════════════════════════
+   CONFIRM FUEL BUTTON STYLES
+   ══════════════════════════════════════════════ */
+#confirmFuelBtn {
+  margin-top: 4px;
+  padding: 8px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  width: 100%;                    /* Stretches perfectly across the input box */
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+#confirmFuelBtn:hover {
+  background: var(--border);
+  border-color: var(--accent);
+}
+
+/* ══════════════════════════════════════════════
+   BUTTONS & INTERACTIVE ELEMENTS
+   ══════════════════════════════════════════════ */
 button {
   background: var(--accent-2);
   color: white;
