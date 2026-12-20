@@ -34,38 +34,44 @@ function simulateFuelBurn() {
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
   
-  // ✅ DEBUG: Log exactly what we're reading
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
-  console.log(`🔥 Burn Tick | Fuel: ${currentFuel} | APRM Raw: "${aprmRaw}" | APRM Parsed: ${currentAPRM}`);
-
-  if (isNaN(currentFuel) || currentFuel <= 0) {
-    console.warn('⚠️ Fuel is NaN or <= 0, stopping burn');
-    return;
-  }
+  if (isNaN(currentFuel) || currentFuel <= 0) return;
 
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
-  console.log(`   → Burn Rate: ${burnRatePerHour.toFixed(4)}%/hr | Burn/sec: ${burnPerRealSecond.toFixed(6)}`);
-  
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  fuelInput.value = currentFuel.toFixed(2);
+  // ✅ FORCE update ALL displays immediately
+  const formattedFuel = currentFuel.toFixed(2);
   
+  // 1. Update hidden manual input
+  fuelInput.value = formattedFuel;
+  
+  // 2. Update card display
   const cardFuel = document.getElementById('cardFuel');
-  if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
+  if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
+  // 3. ✅ FORCE update the dynamic display NEXT TO BURN RATE
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
-  if (dynDisplay) dynDisplay.textContent = currentFuel.toFixed(2) + '%';
+  if (dynDisplay) {
+    dynDisplay.textContent = formattedFuel + '%';
+    // Add a visual flash to confirm it updated
+    dynDisplay.style.borderColor = 'var(--green)';
+    setTimeout(() => { 
+      if(dynDisplay) dynDisplay.style.borderColor = 'var(--accent)'; 
+    }, 200);
+  }
   
-  updatePreviews();
-  isLiveRefresh = true;
-  calculateSnapshot();
-  isLiveRefresh = false;
+  // ✅ SKIP preview/snapshot updates during burn to prevent overwrite
+  // updatePreviews();
+  // isLiveRefresh = true;
+  // calculateSnapshot();
+  // isLiveRefresh = false;
   
   const burnInfo = document.getElementById('fuelBurnInfo');
   if (burnInfo) burnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
