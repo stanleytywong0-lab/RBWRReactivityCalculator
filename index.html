@@ -192,14 +192,13 @@
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
-      <!-- ✅ Row 7: Fuel Auto-Burn + Dynamic Fuel Display -->
+      <!-- ✅ Row 7: Always present in DOM, visibility controlled by JS -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-        <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔥 Fuel Auto-Burn: OFF</button>
+        <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; display: none;">🔥 Fuel Auto-Burn: OFF</button>
         
-        <!-- Live Dynamic Fuel Value Next to Burn Rate -->
-        <span id="dynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 1.1rem; font-weight: bold; color: var(--accent); padding: 4px 8px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent);">97.55%</span>
+        <span id="dynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 1.1rem; font-weight: bold; color: var(--accent); padding: 4px 8px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent); display: none;">—</span>
         
-        <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted);">Burn rate: —</span>
+        <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted); display: none;"></span>
       </div>
 
       <!-- Row 8: Status Message -->
