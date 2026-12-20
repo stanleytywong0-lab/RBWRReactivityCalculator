@@ -1,6 +1,9 @@
+
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
+let simulatedFuelValue = null; // ✅ ADD THIS LINE HERE
+
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
   const btn = document.getElementById('fuelBurnBtn');
