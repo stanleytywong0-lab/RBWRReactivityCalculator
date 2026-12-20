@@ -923,7 +923,7 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const startFuel = parseFloat(document.getElementById('fuel').value) || 54.21;
   
   // ✅ READ BURN SPEED FROM TRANSIENT DROPDOWN
-  const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.81;
+  const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.80;
   
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
