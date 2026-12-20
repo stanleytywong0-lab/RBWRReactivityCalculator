@@ -23,6 +23,14 @@ function switchInputMode(mode) {
     btnAuto.style.color = 'white';
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
+    
+    // ✅ HIDE AUTO-BURN CONTROLS WHEN ENTERING AUTO MODE (sync defaults to ON)
+    const burnBtn = document.getElementById('fuelBurnBtn');
+    const dynDisplay = document.getElementById('dynamicFuelDisplay');
+    const burnInfo = document.getElementById('fuelBurnInfo');
+    if (burnBtn) burnBtn.style.display = 'none';
+    if (dynDisplay) dynDisplay.style.display = 'none';
+    if (burnInfo) burnInfo.style.display = 'none';
   }
 }
 
@@ -47,15 +55,26 @@ function toggleFieldLock(field) {
     }
   }
 
-  // Show/hide fuel burn container based on lock state
+  // ✅ CONTROL AUTO-BURN BUTTON VISIBILITY BASED ON FUEL SYNC STATE
   if (field === 'fuel') {
-    const burnContainer = document.getElementById('fuelBurnContainer');
-    if (burnContainer) {
+    const burnBtn = document.getElementById('fuelBurnBtn');
+    const dynDisplay = document.getElementById('dynamicFuelDisplay');
+    const burnInfo = document.getElementById('fuelBurnInfo');
+    
+    if (burnBtn && dynDisplay && burnInfo) {
       if (lockedFields.fuel) {
-        burnContainer.style.display = 'flex'; 
-      } else {
-        burnContainer.style.display = 'none'; 
+        // Sync OFF → Show Auto-Burn controls
+        burnBtn.style.display = 'inline-block';
+        dynDisplay.style.display = 'inline-block';
+        burnInfo.style.display = 'inline-block';
+        
+        // Stop burning immediately when sync turns back on
         if (fuelBurnEnabled) toggleFuelBurn();
+      } else {
+        // Sync ON → Hide Auto-Burn controls completely
+        burnBtn.style.display = 'none';
+        dynDisplay.style.display = 'none';
+        burnInfo.style.display = 'none';
       }
     }
   }
@@ -170,6 +189,8 @@ function updateRealTimePreview() {
 }
 
 function updatePreviews() {
+  if (fuelBurnEnabled) return; // ← GUARD: Prevent overwrite during burn
+  
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
@@ -304,6 +325,8 @@ function checkSaveOnLoad() {
 // SNAPSHOT CALCULATION
 // ══════════════════════════════════════════════
 function calculateSnapshot() {
+  if (fuelBurnEnabled) return; // ← GUARD: Prevent overwrite during burn
+  
   hideError();
   const type = document.getElementById('reactorType').value;
   const aprm = getVal('aprm');
