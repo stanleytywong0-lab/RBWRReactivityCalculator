@@ -44,14 +44,14 @@ function simulateFuelBurn() {
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  // Directly update the manual input box for math calculations
+  // Update manual input for math
   fuelInput.value = currentFuel.toFixed(2);
   
-  // UPDATE THE CARD DISPLAY (if locked)
+  // Update card if locked
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
 
-  // UPDATE THE DYNAMIC DISPLAY NEXT TO BURN RATE
+  // ✅ THIS LINE UPDATES THE BLUE BOX NEXT TO BURN RATE
   const dynDisplay = document.getElementById('dynamicFuelDisplay');
   if (dynDisplay) dynDisplay.textContent = currentFuel.toFixed(2) + '%';
   
