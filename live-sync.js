@@ -34,6 +34,7 @@ function stopFuelBurnSimulation() {
     clearInterval(fuelBurnInterval); 
     fuelBurnInterval = null; 
   }
+  simulatedFuelValue = null; // ✅ Reset tracker when burning stops
 }
 
 function simulateFuelBurn() {
