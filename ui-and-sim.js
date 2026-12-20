@@ -89,15 +89,12 @@ function toggleFieldLock(field) {
     
     if (burnBtn && dynDisplay && burnInfo) {
       if (lockedFields.fuel) {
-        // Sync OFF → Show Auto-Burn controls
         burnBtn.style.display = 'inline-block';
         dynDisplay.style.display = 'inline-block';
         burnInfo.style.display = 'inline-block';
         
-        // Stop burning immediately when sync turns back on
         if (fuelBurnEnabled) toggleFuelBurn();
       } else {
-        // Sync ON → Hide Auto-Burn controls completely
         burnBtn.style.display = 'none';
         dynDisplay.style.display = 'none';
         burnInfo.style.display = 'none';
@@ -156,6 +153,40 @@ function toggleTypeDetection() {
     btn.style.color = 'black';
     const behEl = document.getElementById('liveBehaviorText');
     if (behEl) behEl.textContent = 'Detection Paused';
+  }
+}
+
+// ══════════════════════════════════════════════
+// UNIFIED FUEL BURN TOGGLE
+// ══════════════════════════════════════════════
+function toggleFuelBurn() {
+  fuelBurnEnabled = !fuelBurnEnabled;
+  
+  // ✅ UPDATE BOTH MANUAL AND AUTO BUTTONS IDENTICALLY
+  const btns = [
+    document.getElementById('manualFuelBurnBtn'),
+    document.getElementById('fuelBurnBtn')
+  ];
+  
+  btns.forEach(btn => {
+    if (!btn) return;
+    if (fuelBurnEnabled) {
+      btn.textContent = '🔥 Fuel Auto-Burn: ON';
+      btn.style.background = 'var(--orange)';
+      btn.style.color = 'white';
+      btn.style.borderColor = 'var(--orange)';
+    } else {
+      btn.textContent = '🔥 Fuel Auto-Burn: OFF';
+      btn.style.background = 'var(--panel-2)';
+      btn.style.color = 'var(--text)';
+      btn.style.borderColor = 'var(--border)';
+    }
+  });
+
+  if (fuelBurnEnabled) {
+    startFuelBurnSimulation();
+  } else {
+    stopFuelBurnSimulation();
   }
 }
 
@@ -837,6 +868,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     <div class="graph-title" style="color: var(--purple);">1. Iodine Concentration (%)</div><div class="graph-container"><canvas id="chartIodine"></canvas></div>
     <div class="graph-title" style="color: var(--green);">2. Xenon Concentration (%)</div><div class="graph-container"><canvas id="chartXenon"></canvas></div>
     <div class="graph-title" style="color: var(--yellow);">3. Reactor Period (s)</div><div class="graph-container"><canvas id="chartPeriod"></canvas></div>
+    <!-- ✅ NEW: Fuel Remaining Graph -->
+    <div class="graph-title" style="color: var(--orange);">4. Fuel Remaining (%)</div><div class="graph-container"><canvas id="chartFuel"></canvas></div>
   </div>`;
 
   const realSec = gameMinToRealSec(minutes);
@@ -885,14 +918,23 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   container.innerHTML = html;
   container.classList.add('visible');
 
-  const labels = [], iodineData = [], xenonData = [], periodData = [];
+  const labels = [], iodineData = [], xenonData = [], periodData = [], fuelData = [];
   const stepSize = Math.max(1, Math.floor(history.length / 200));
+  const startFuel = parseFloat(document.getElementById('fuel').value) || 54.21;
+  
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
     iodineData.push(history[i].iodine * 100);
     xenonData.push(history[i].xenon * 100);
     const p = periodAt(i);
     periodData.push(isFinite(p) ? Math.max(-500, Math.min(500, p)) : 500);
+    
+    // ✅ Calculate cumulative fuel burn up to this point
+    const cumulativePower = history.slice(0, i + stepSize).reduce((sum, h) => sum + h.power, 0);
+    const avgPower = cumulativePower / (i + stepSize);
+    const hoursElapsed = (i + stepSize) / 3600;
+    const burned = 0.54 * avgPower * hoursElapsed * 10;
+    fuelData.push(Math.max(0, startFuel - burned));
   }
 
   const getChartOptions = (yLabel) => ({ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'Time (game-min)' } }, y: { title: { display: true, text: yLabel } } } });
@@ -900,6 +942,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   activeCharts.push(new Chart(document.getElementById('chartIodine').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: iodineData, borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Iodine (%)') }));
   activeCharts.push(new Chart(document.getElementById('chartXenon').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: xenonData, borderColor: '#3ecf8e', backgroundColor: 'rgba(62,207,142,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Xenon (%)') }));
   activeCharts.push(new Chart(document.getElementById('chartPeriod').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: periodData, borderColor: '#f0b429', backgroundColor: 'rgba(240,180,41,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Period (s)') }));
+  // ✅ Add Fuel Chart
+  activeCharts.push(new Chart(document.getElementById('chartFuel').getContext('2d'), { type: 'line', data: { labels, datasets: [{ data: fuelData, borderColor: '#ff8c42', backgroundColor: 'rgba(255,140,66,0.15)', borderWidth: 2, fill: true, pointRadius: 0 }] }, options: getChartOptions('Fuel (%)') }));
 }
 
 function renderPeriodDrift(history, sfAt, periodAt, handsOff) {
