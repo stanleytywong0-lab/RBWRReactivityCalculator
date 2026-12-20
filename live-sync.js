@@ -61,9 +61,11 @@ function simulateFuelBurn() {
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // Calculate burn using independent tracker
-  const baseMultiplier = 0.54; 
-  const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
+  // ✅ USE THE ACTUAL MULTIPLIER FROM THE API INSTEAD OF HARDCODED 0.54
+  // fuelBurnMultiplier is updated by loadServerState() from data['Fuel Burn (default 0.54)']
+  const actualMultiplier = fuelBurnMultiplier || 0.54; 
+  
+  const burnRatePerHour = actualMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
   simulatedFuelValue -= burnPerRealSecond;
@@ -79,7 +81,7 @@ function simulateFuelBurn() {
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // 3. ✅ UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
+  // 3. UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   if (manualDynDisplay) {
     manualDynDisplay.textContent = formattedFuel + '%';
