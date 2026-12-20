@@ -62,8 +62,8 @@ function simulateFuelBurn() {
   }
   
   // ✅ USE DYNAMIC MULTIPLIER FROM API
-  // If API hasn't sent it yet, default to 0.81 (U1 Normal) instead of 0.54
-  const baseMultiplier = fuelBurnMultiplier || 0.81; 
+  // If API hasn't sent it yet, default to 0.80 (U1 Normal) instead of 0.54
+  const baseMultiplier = fuelBurnMultiplier || 0.80; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
