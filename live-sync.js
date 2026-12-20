@@ -61,9 +61,9 @@ function simulateFuelBurn() {
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // ✅ USE DYNAMIC MULTIPLIER FROM API INSTEAD OF HARDCODED 0.54
-  // fuelBurnMultiplier is updated by loadServerState() when API sends new config
-  const baseMultiplier = fuelBurnMultiplier || 0.54; 
+  // ✅ USE DYNAMIC MULTIPLIER FROM API
+  // If API hasn't sent it yet, default to 0.81 (U1 Normal) instead of 0.54
+  const baseMultiplier = fuelBurnMultiplier || 0.81; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
