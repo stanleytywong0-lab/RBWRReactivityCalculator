@@ -922,6 +922,9 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const stepSize = Math.max(1, Math.floor(history.length / 200));
   const startFuel = parseFloat(document.getElementById('fuel').value) || 54.21;
   
+  // ✅ READ BURN SPEED FROM TRANSIENT DROPDOWN
+  const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.81;
+  
   for (let i = 0; i < history.length; i += stepSize) {
     labels.push((history[i].t / 60).toFixed(1));
     iodineData.push(history[i].iodine * 100);
@@ -929,11 +932,11 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     const p = periodAt(i);
     periodData.push(isFinite(p) ? Math.max(-500, Math.min(500, p)) : 500);
     
-    // ✅ Calculate cumulative fuel burn up to this point
+    // ✅ Calculate cumulative fuel burn using SELECTED multiplier
     const cumulativePower = history.slice(0, i + stepSize).reduce((sum, h) => sum + h.power, 0);
     const avgPower = cumulativePower / (i + stepSize);
     const hoursElapsed = (i + stepSize) / 3600;
-    const burned = 0.54 * avgPower * hoursElapsed * 10;
+    const burned = transientMultiplier * avgPower * hoursElapsed * 10;
     fuelData.push(Math.max(0, startFuel - burned));
   }
 
