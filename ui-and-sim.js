@@ -26,6 +26,32 @@ function switchInputMode(mode) {
   }
 }
 
+function toggleConfirmFuel() {
+  fuelConfirmed = !fuelConfirmed;
+  const btn = document.getElementById('confirmFuelBtn');
+  
+  if (fuelConfirmed) {
+    btn.textContent = '🔒 Confirmed - Auto-Burn Active';
+    btn.style.background = 'var(--green)';
+    btn.style.color = 'white';
+    btn.style.borderColor = 'var(--green)';
+    
+    // Also show the auto-burn toggle since fuel is now locked for simulation
+    const burnContainer = document.getElementById('fuelBurnContainer');
+    if (burnContainer && !fuelBurnEnabled) {
+      burnContainer.style.display = 'flex'; 
+    }
+  } else {
+    btn.textContent = '🔓 Unconfirmed - Click to Lock & Simulate';
+    btn.style.background = 'var(--panel-2)';
+    btn.style.color = 'var(--text)';
+    btn.style.borderColor = 'var(--border)';
+    
+    // Stop auto-burn when unconfirmed
+    if (fuelBurnEnabled) toggleFuelBurn();
+  }
+}
+
 function toggleFieldLock(field) {
   lockedFields[field] = !lockedFields[field];
   const btn = document.getElementById(`lockBtn_${field}`);
