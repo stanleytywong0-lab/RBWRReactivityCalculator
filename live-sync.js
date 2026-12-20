@@ -29,8 +29,8 @@ function stopFuelBurnSimulation() {
 }
 
 function simulateFuelBurn() {
-  // ✅ Only run if fuel has been CONFIRMED by user
-  if (!fuelConfirmed) return; 
+  // ✅ Only run if Fuel Auto-Burn is currently turned ON
+  if (!fuelBurnEnabled) return; 
 
   const fuelInput = document.getElementById('fuel');
   let currentFuel = parseFloat(fuelInput.value);
@@ -44,11 +44,16 @@ function simulateFuelBurn() {
   currentFuel -= burnPerRealSecond;
   currentFuel = Math.max(0, currentFuel);
   
-  // ✅ Directly update the manual input box
+  // Directly update the manual input box for math calculations
   fuelInput.value = currentFuel.toFixed(2);
   
+  // UPDATE THE CARD DISPLAY (if locked)
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = currentFuel.toFixed(2) + '%';
+
+  // UPDATE THE DYNAMIC DISPLAY NEXT TO BURN RATE
+  const dynDisplay = document.getElementById('dynamicFuelDisplay');
+  if (dynDisplay) dynDisplay.textContent = currentFuel.toFixed(2) + '%';
   
   updatePreviews();
   isLiveRefresh = true;
@@ -207,7 +212,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     prevRecirc1 = currentRecirc1;
     prevRecirc2 = currentRecirc2;
 
-    // ✅ Use the EXACT full decimal from the JSON (no rounding)
+    // ✅ Use raw full-precision JSON numbers
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
@@ -218,20 +223,19 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardXenon').textContent = data.Xenon !== null ? (data.Xenon * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardIodine').textContent = data.Iodine !== null ? (data.Iodine * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
-    // ✅ 3-Decimal Precision for better rate detection
-    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
-    
-    // ✅ Pass the EXACT raw JSON number to the math engine (full decimal)
+    document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
+
+    // ✅ Pass exact raw JSON number to math engine
     if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM;
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
     
+    // ✅ NEVER overwrite fuel if Auto-Burn is currently running
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
 
-    // ✅ NEVER overwrite fuel if user has confirmed it for simulation
-    if (!fuelConfirmed && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
+    if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
             if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
@@ -269,11 +273,12 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       const recirc2 = data.Recirc2 || 0;
       const nextRecirc = data.estimated_next_recirc;
       const override = document.getElementById('autoTypeOverride').value;
-      let detectedType = 'Classic';
-
+      
       // Check for Shutdown/SCRAM state
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
+      
+      let detectedType = 'Classic';
 
       if (override !== 'Auto') {
         detectedType = override;
