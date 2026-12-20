@@ -1,24 +1,35 @@
-
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
-let simulatedFuelValue = null; // ✅ ADD THIS LINE HERE
+let simulatedFuelValue = null; // ✅ Independent fuel tracker
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
-  const btn = document.getElementById('fuelBurnBtn');
   
+  // ✅ UPDATE BOTH MANUAL AND AUTO BUTTONS IDENTICALLY
+  const btns = [
+    document.getElementById('manualFuelBurnBtn'),
+    document.getElementById('fuelBurnBtn')
+  ];
+  
+  btns.forEach(btn => {
+    if (!btn) return;
+    if (fuelBurnEnabled) {
+      btn.textContent = '🔥 Fuel Auto-Burn: ON';
+      btn.style.background = 'var(--orange)';
+      btn.style.color = 'white';
+      btn.style.borderColor = 'var(--orange)';
+    } else {
+      btn.textContent = '🔥 Fuel Auto-Burn: OFF';
+      btn.style.background = 'var(--panel-2)';
+      btn.style.color = 'var(--text)';
+      btn.style.borderColor = 'var(--border)';
+    }
+  });
+
   if (fuelBurnEnabled) {
-    btn.textContent = '🔥 Fuel Auto-Burn: ON';
-    btn.style.background = 'var(--orange)';
-    btn.style.color = 'white';
-    btn.style.borderColor = 'var(--orange)';
     startFuelBurnSimulation();
   } else {
-    btn.textContent = '🔥 Fuel Auto-Burn: OFF';
-    btn.style.background = 'var(--panel-2)';
-    btn.style.color = 'var(--text)';
-    btn.style.borderColor = 'var(--border)';
     stopFuelBurnSimulation();
   }
 }
@@ -44,11 +55,13 @@ function simulateFuelBurn() {
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
   
+  // Initialize independent tracker on first tick
   if (simulatedFuelValue === null) {
     simulatedFuelValue = parseFloat(fuelInput.value);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
+  // Calculate burn using independent tracker
   const baseMultiplier = 0.54; 
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
@@ -56,16 +69,17 @@ function simulateFuelBurn() {
   simulatedFuelValue -= burnPerRealSecond;
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
+  // Force write to all displays every tick
   const formattedFuel = simulatedFuelValue.toFixed(2);
   
-  // Update hidden manual input
+  // 1. Update hidden manual input
   fuelInput.value = formattedFuel;
   
-  // Update card display (Auto mode)
+  // 2. Update card display (Auto mode)
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
 
-  // ✅ UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
+  // 3. ✅ UPDATE BOTH MANUAL AND AUTO DYNAMIC DISPLAYS
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   if (manualDynDisplay) {
     manualDynDisplay.textContent = formattedFuel + '%';
@@ -84,7 +98,7 @@ function simulateFuelBurn() {
     }, 200);
   }
   
-  // Update burn rate text for BOTH modes
+  // 4. Update burn rate text for BOTH modes
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
   if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(1)}%`;
   
