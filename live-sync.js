@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
-let simulatedFuelValue = null; // ✅ Independent fuel tracker
+let simulatedFuelValue = null;
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
@@ -55,8 +55,10 @@ function simulateFuelBurn() {
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
   
-  // ✅ FORCED MULTIPLIER - BYPASSES API VALUE COMPLETELY
-  const baseMultiplier = 0.795; 
+  // ✅ DYNAMIC MULTIPLIER: Reads Manual Dropdown, falls back to 0.795
+  const manualSpeedSelect = document.getElementById('manualBurnSpeed');
+  const baseMultiplier = (manualSpeedSelect && manualSpeedSelect.value) ? parseFloat(manualSpeedSelect.value) : 0.795;
+  
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   
@@ -64,7 +66,6 @@ function simulateFuelBurn() {
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
   
   const formattedFuel = simulatedFuelValue.toFixed(2);
-  
   fuelInput.value = formattedFuel;
   
   const cardFuel = document.getElementById('cardFuel');
@@ -74,30 +75,30 @@ function simulateFuelBurn() {
   if (manualDynDisplay) {
     manualDynDisplay.textContent = formattedFuel + '%';
     manualDynDisplay.style.borderColor = 'var(--green)';
-    setTimeout(() => { 
-      if(manualDynDisplay) manualDynDisplay.style.borderColor = 'var(--accent)'; 
-    }, 200);
+    setTimeout(() => { if(manualDynDisplay) manualDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
   
   const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
   if (autoDynDisplay) {
     autoDynDisplay.textContent = formattedFuel + '%';
     autoDynDisplay.style.borderColor = 'var(--green)';
-    setTimeout(() => { 
-      if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; 
-    }, 200);
+    setTimeout(() => { if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
   
+  // ✅ UPDATED: 3 decimal places for APRM in burn info
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
-  if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(1)}%`;
+  if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(3)}%`;
   
   const autoBurnInfo = document.getElementById('fuelBurnInfo');
-  if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(1)}% APRM)`;
+  if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(3)}% APRM)`;
+}
+
+function updateManualBurnRate() {
+  if (fuelBurnEnabled) simulateFuelBurn();
 }
 
 function updateFuelBurnMultiplier(newMultiplier) {
-  // ✅ IGNORE API VALUE - ALWAYS USE CORRECTED MULTIPLIER
-  fuelBurnMultiplier = 0.795;
+  fuelBurnMultiplier = 0.795; // ✅ Force override regardless of API
 }
 
 // ══════════════════════════════════════════════
@@ -221,7 +222,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // ✅ FORCE SET MULTIPLIER TO 0.795 REGARDLESS OF API VALUE
+    // ✅ FORCE SET MULTIPLIER TO 0.795
     updateFuelBurnMultiplier(0.795);
 
     const aprmNow = data.APRM;
@@ -243,7 +244,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     prevRecirc1 = currentRecirc1;
     prevRecirc2 = currentRecirc2;
 
-    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow + '%' : '—';
+    // ✅ UPDATED: 3 decimal places for APRM card
+    document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
       rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta}%/s)`;
@@ -407,9 +409,6 @@ function stopLiveUpdates() {
   if (btn) { btn.textContent = '🔄 Live Updates: OFF'; btn.style.background = 'var(--panel-2)'; btn.style.color = 'var(--text)'; btn.style.borderColor = 'var(--border)'; }
 }
 
-// ══════════════════════════════════════════════
-// UNIT SWITCH LISTENER & INIT
-// ══════════════════════════════════════════════
 document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   radio.addEventListener('change', function() {
     currentLiveUnit = this.value;
@@ -428,7 +427,6 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   });
 });
 
-// Initialize
 switchInputMode('manual');
 onReactorTypeChange();
 updatePreviews();
