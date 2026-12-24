@@ -56,8 +56,9 @@
 
       <div class="grid">
         <div class="field">
-          <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="aprm" value="80" min="0" max="100" step="0.001">
+          <!-- ✅ UPDATED: max="150" to allow >100% APRM -->
+          <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–150]</span></label>
+          <input type="number" id="aprm" value="80" min="0" max="150" step="0.001">
           <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
         </div>
         <div class="field">
@@ -78,18 +79,23 @@
           <div class="derived">0% = fully in · 100% = fully out</div>
         </div>
         
-        <!-- ✅ FUEL FIELD WITH MANUAL AUTO-BURN CONTROLS -->
+        <!-- ✅ FUEL FIELD WITH MANUAL AUTO-BURN CONTROLS & SPEED SELECTOR -->
         <div class="field" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 4px;">
           <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
           <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
           <div class="derived">Percentage of original fuel</div>
           
-          <!-- ✅ MANUAL MODE AUTO-BURN CONTROLS -->
           <div id="manualBurnControls" style="display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap;">
             <button id="manualFuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 6px 12px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem;">🔥 Fuel Auto-Burn: OFF</button>
             
+            <!-- ✅ NEW: Manual Burn Speed Dropdown -->
+            <select id="manualBurnSpeed" onchange="updateManualBurnRate()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.8rem;">
+              <option value="0.54">Slow</option>
+              <option value="0.795" selected>Normal</option>
+              <option value="1.20">Fast</option>
+            </select>
+
             <span id="manualDynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 0.95rem; font-weight: bold; color: var(--accent); padding: 3px 6px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent);">—</span>
-            
             <span id="manualFuelBurnInfo" style="font-size: 0.75rem; color: var(--muted);"></span>
           </div>
         </div>
@@ -118,7 +124,6 @@
     <div id="autoInputSection" style="display: none; margin-top: 20px; padding: 20px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(77,166,255,0.05);">
       <h3 style="color: var(--accent); margin-bottom: 16px; margin-top: 0;">📡 Live Server Sync</h3>
 
-      <!-- Row 1: 5 Live Data Cards -->
       <div id="liveDataCards">
         <div class="live-data-card" id="cardContainer_aprm">
           <div class="label">APRM <button onclick="toggleFieldLock('aprm')" id="lockBtn_aprm">🔓</button></div>
@@ -152,19 +157,11 @@
         </div>
       </div>
 
-      <!-- Row 2: Detected Reactor Type (FULL WIDTH) -->
       <div id="liveDetectedType">Detected Reactor Type: —</div>
-
-      <!-- Behavior Display -->
       <div id="liveBehaviorText" style="text-align:center; font-family:'Consolas',monospace; font-size:0.8rem; margin-bottom:12px; color:var(--muted);">Behavior: —</div>
-
-      <!-- Operator Status Display -->
       <div id="reactorStatusText" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 8px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);">Status: Waiting for data...</div>
-
-      <!-- Row 3: Missing Data Warning (FULL WIDTH) -->
       <div id="liveDataWarning"></div>
 
-      <!-- Row 4: Fetch Server + Dropdown -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap;">📡 Refresh Server List</button>
         <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
@@ -172,13 +169,11 @@
         </select>
       </div>
 
-      <!-- Row 5: Unit Selector + Force Type Override + Toggle + Load Button -->
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Load Unit:</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit1" checked> Unit 1</label>
         <label style="cursor: pointer; font-size: 0.9rem;"><input type="radio" name="liveUnit" value="Unit2"> Unit 2</label>
 
-        <!-- Force Type Override Dropdown -->
         <div style="margin-left: 20px; display: flex; align-items: center; gap: 8px;">
           <label style="font-size: 0.9rem; color: var(--muted); font-weight: bold;">Force Type:</label>
           <select id="autoTypeOverride" onchange="applyTypeOverride()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; cursor: pointer;">
@@ -190,32 +185,23 @@
           </select>
         </div>
 
-        <!-- Type Detection Toggle -->
         <button id="typeDetectToggleBtn" onclick="toggleTypeDetection()" style="padding: 6px 12px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.85rem;">🔍 Detect: ON</button>
-
         <button onclick="loadSelectedServer()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: auto;">⚡ Load & Calculate</button>
       </div>
 
-      <!-- Row 6: Live Updates Toggle + Last Updated -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="liveToggleBtn" onclick="toggleLiveUpdates()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold;">🔄 Live Updates: OFF</button>
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
-      <!-- ✅ Row 7: Fuel Auto-Burn + Dynamic Fuel Display -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; display: none;">🔥 Fuel Auto-Burn: OFF</button>
-        
-        <!-- Live Dynamic Fuel Value Next to Burn Rate -->
         <span id="dynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 1.1rem; font-weight: bold; color: var(--accent); padding: 4px 8px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent); display: none;">—</span>
-        
         <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted); display: none;"></span>
       </div>
 
-      <!-- Row 8: Status Message -->
       <div id="serverStatus" style="font-size: 0.9rem; color: var(--muted); padding: 8px; background: var(--panel-2); border-radius: 4px; margin-bottom: 16px;"></div>
 
-      <!-- Row 9: Back Button (CENTERED) -->
       <div style="text-align: center;">
         <button onclick="switchInputMode('manual')" class="secondary" style="padding: 10px 20px;">← Back to Manual Input</button>
       </div>
@@ -225,11 +211,9 @@
   <!-- ═══════ SNAPSHOT RESULTS ═══════ -->
   <div class="panel results" id="snapshotPanel">
     <h2>Snapshot Results</h2>
-
     <div id="rmkRodWarning" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red);">
       🚨 DANGER: RBMK Rod Inverse Effect! Graphite displacers are killing the reaction. Power will drop.
     </div>
-
     <div id="rmkChecklist" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid var(--accent); font-size: 0.85rem;">
       <h4 style="color: var(--accent); margin-bottom: 6px;">RBMK Specific Rules:</h4>
       <ul style="margin-left: 18px; color: var(--muted); line-height: 1.6;">
@@ -239,9 +223,7 @@
         <li>4. RBMK has a NEGATIVE pressure coefficient: Decreasing pressure INCREASES APRM.</li>
       </ul>
     </div>
-
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
-
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
@@ -251,12 +233,10 @@
     <div id="periodInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;"></div>
     <div id="rateInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;font-weight:bold;"></div>
     <div id="realLifeInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);"></div>
-
     <div class="sub-section">
       <h3>Improvement Methods</h3>
       <div id="snapshotImprovements"></div>
     </div>
-
     <div class="btn-row" style="margin-top:16px; border-top: 1px solid var(--border); padding-top: 16px;">
       <button class="secondary" onclick="showTransientPanel()">🔬 Run Transient →</button>
       <button class="secondary" style="border-color: var(--green); color: var(--green);" onclick="saveResult()">💾 Save Result</button>
@@ -267,7 +247,6 @@
   <!-- ═══════ TRANSIENT PANEL ═══════ -->
   <div class="panel results" id="transientPanel">
     <h2>Transient Simulation</h2>
-
     <div class="grid">
       <div class="field">
         <label for="iodine">Starting Iodine (%) <span class="hint">[0–100]</span></label>
@@ -287,16 +266,15 @@
         <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
         <div class="derived" id="realTimeOut">≈ 330 real-sec (5.50 real-min)</div>
       </div>
-      
-      <!-- ✅ CORRECTED: Transient Fuel Burn Speed Selector -->
-    <div class="field">
-      <label for="transientBurnSpeed">Transient Fuel Burn Speed</label>
-      <select id="transientBurnSpeed">
-        <option value="0.54">Slow</option>
-        <option value="0.795" selected>Normal</option>
-        <option value="1.20">Fast</option>
-      </select>
-      <div class="derived">Multiplier used for transient fuel depletion graph</div>
+      <div class="field">
+        <label for="transientBurnSpeed">Transient Fuel Burn Speed</label>
+        <select id="transientBurnSpeed">
+          <option value="0.54">Slow</option>
+          <option value="0.795" selected>Normal</option>
+          <option value="1.20">Fast</option>
+        </select>
+        <div class="derived">Multiplier used for transient fuel depletion graph</div>
+      </div>
     </div>
 
     <div style="margin-top:18px;">
@@ -364,16 +342,13 @@
     </div>
   </div>
 
-  <!-- ═══════ TRANSIENT RESULTS ═══════ -->
   <div class="results" id="transientResults"></div>
 
-  <!-- ═══════ FOOTER ═══════ -->
   <footer>
     RBWR Reactivity Calculator · Simplified reactor physics for games · All values are game-tuned
   </footer>
 </div>
 
-<!-- Order matters! Math loads first, then UI, then Live Sync -->
 <script src="math-engine.js"></script>
 <script src="ui-and-sim.js"></script>
 <script src="live-sync.js"></script>
