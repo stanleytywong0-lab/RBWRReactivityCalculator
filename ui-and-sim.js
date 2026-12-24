@@ -372,8 +372,9 @@ function calculateSnapshot() {
   const xenonPct = getVal('xenon');
   const pressure = getVal('pressure') || 7100;
 
+  // ✅ UPDATED: APRM max limit increased to 150
   const errs = [
-    validateRange(aprm, 0, 100, 'APRM'),
+    validateRange(aprm, 0, 150, 'APRM'),
     validateRange(recirc, 0, 100, 'Recirculation'),
     validateRange(temp, 20, 360, 'Temperature'),
     validateRange(rods, 0, 100, 'Rods'),
@@ -433,7 +434,7 @@ function calculateSnapshot() {
     <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
-    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(1)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
+    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
     <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.406).toFixed(3)}</td></tr>
     ${type !== 'Classic' ? `<tr><td>Pressure</td><td>${pressure.toFixed(1)} kPa</td></tr>` : ''}
   `;
@@ -541,7 +542,7 @@ function addScheduleRow() {
   row.innerHTML = `
     <input type="number" placeholder="${placeholderText}" value="10" min="0.1" max="600" step="0.1" style="flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;">
     <span style="color:var(--muted);">@</span>
-    <input type="number" placeholder="APRM %" value="80" min="0" max="100" step="0.1" style="flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;">
+    <input type="number" placeholder="APRM %" value="80" min="0" max="150" step="0.001" style="flex:1;background:var(--panel-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:6px;">
     <span style="color:var(--muted);">%</span>
     <button class="secondary" style="padding:8px 12px;" onclick="this.parentElement.remove()">✕</button>
   `;
@@ -749,7 +750,9 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     const currentGameMin = simStep / 60;
 
     document.getElementById('liveClock').textContent = simInfMode ? `${currentGameMin.toFixed(1)} game-min (∞ running)` : `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
-    document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(1) + '%';
+    
+    // ✅ UPDATED: 3 decimal places for APRM
+    document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(3) + '%';
     document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
 
     const rateEl = document.getElementById('liveRate');
@@ -860,7 +863,9 @@ function renderStaticResults(history, snap, minutes, handsOff) {
       const rate = isFinite(per) && per !== 0 ? (h.power * 100) / per : 0;
       const rateStr = isFinite(rate) ? ((rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s') : '0.00%/s';
       const rateClr = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-      html += `<tr><td>${(h.t/60).toFixed(1)}m</td><td>${(h.power*100).toFixed(1)}%</td><td>${(h.iodine*100).toFixed(1)}%</td><td>${(h.xenon*100).toFixed(1)}%</td><td style="color:${rateClr};">${rateStr}</td><td style="color:${sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(sf*100).toFixed(1)}%</td></tr>`;
+      
+      // ✅ UPDATED: 3 decimal places for Power/APRM in log
+      html += `<tr><td>${(h.t/60).toFixed(1)}m</td><td>${(h.power*100).toFixed(3)}%</td><td>${(h.iodine*100).toFixed(1)}%</td><td>${(h.xenon*100).toFixed(1)}%</td><td style="color:${rateClr};">${rateStr}</td><td style="color:${sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(sf*100).toFixed(1)}%</td></tr>`;
     }
   }
   html += `</tbody></table></div>`;
@@ -896,7 +901,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
   const stepSize = Math.max(1, Math.floor(history.length / 200));
   const startFuel = parseFloat(document.getElementById('fuel').value) || 54.21;
   
-  // ✅ USE 0.795 AS TRANSIENT DEFAULT
   const transientMultiplier = parseFloat(document.getElementById('transientBurnSpeed')?.value) || 0.795;
   
   for (let i = 0; i < history.length; i += stepSize) {
