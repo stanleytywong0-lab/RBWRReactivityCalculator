@@ -2,42 +2,27 @@
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
 let simulatedFuelValue = null;
-
-// ✅ REVERSE-ENGINEERED FUEL BURN MULTIPLIER MAP
-const FUEL_BURN_MAP = {
-  0.36: 0.530,  // Slow
-  0.54: 0.795,  // Normal (confirmed via reverse-engineering)
-  0.72: 1.060,  // Medium-Fast
-  1.0: 1.472    // Fast
-};
+const FUEL_BURN_MAP = { 0.36: 0.530, 0.54: 0.795, 0.72: 1.060, 1.0: 1.472 };
 const FUEL_BURN_SCALE = 0.795 / 0.54;
 
-// ✅ Rate-limit / cooldown state
 let lastFetchTime = 0;
-const FETCH_COOLDOWN_MS = 2500; // 2.5 seconds between refreshes
+const FETCH_COOLDOWN_MS = 2500;
+let allFetchedServers = []; // ✅ Store servers globally for searching
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
-  const btns = [
-    document.getElementById('manualFuelBurnBtn'),
-    document.getElementById('fuelBurnBtn')
-  ];
+  const btns = [document.getElementById('manualFuelBurnBtn'), document.getElementById('fuelBurnBtn')];
   btns.forEach(btn => {
     if (!btn) return;
     if (fuelBurnEnabled) {
       btn.textContent = '🔥 Fuel Auto-Burn: ON';
-      btn.style.background = 'var(--orange)';
-      btn.style.color = 'white';
-      btn.style.borderColor = 'var(--orange)';
+      btn.style.background = 'var(--orange)'; btn.style.color = 'white'; btn.style.borderColor = 'var(--orange)';
     } else {
       btn.textContent = '🔥 Fuel Auto-Burn: OFF';
-      btn.style.background = 'var(--panel-2)';
-      btn.style.color = 'var(--text)';
-      btn.style.borderColor = 'var(--border)';
+      btn.style.background = 'var(--panel-2)'; btn.style.color = 'var(--text)'; btn.style.borderColor = 'var(--border)';
     }
   });
-  if (fuelBurnEnabled) startFuelBurnSimulation();
-  else stopFuelBurnSimulation();
+  if (fuelBurnEnabled) startFuelBurnSimulation(); else stopFuelBurnSimulation();
 }
 
 function startFuelBurnSimulation() {
@@ -152,16 +137,68 @@ function recordAndAnalyzeBehavior(data) {
 // ══════════════════════════════════════════════
 // LIVE SERVER SYNC & API
 // ══════════════════════════════════════════════
+
+// ✅ NEW: Function to render the dropdown based on filters
+function renderServerList(serversToRender) {
+  const select = document.getElementById('serverSelect');
+  select.innerHTML = '<option value="">-- Select a Server --</option>';
+  
+  serversToRender.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.jobId;
+    const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
+    const players = (s.playerCount != null && s.playerCount > 0) ? s.playerCount : '—';
+    const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
+    const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
+    const isPriv = s.isPrivate ? '🔒' : '🌍';
+    const label = `${isPriv} Job: ${s.jobId.substring(0, 8)}... | Rods: ${rodTxt}% | APRM: ${aprmTxt}%`;
+    opt.textContent = label;
+    select.appendChild(opt);
+  });
+  
+  const status = document.getElementById('serverStatus');
+  if (status) { 
+    status.textContent = `✅ Showing ${serversToRender.length} servers`; 
+    status.style.color = 'var(--green)'; 
+  }
+}
+
+// ✅ NEW: Function to filter the list based on search and checkbox
+function filterServerList() {
+  const searchText = document.getElementById('serverSearch').value.toLowerCase();
+  const hidePrivate = document.getElementById('hidePrivateCheck').checked;
+  
+  const filtered = allFetchedServers.filter(s => {
+    // 1. Filter by Private status
+    if (hidePrivate && s.isPrivate) return false;
+    
+    // 2. Filter by Search Text (JobID or Rods)
+    if (searchText) {
+      const jobId = s.jobId.toLowerCase();
+      const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
+      const rods = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '';
+      const aprm = (u1.APRM != null) ? u1.APRM.toFixed(1) : '';
+      
+      // Check if search text matches JobID, Rods, or APRM
+      if (!jobId.includes(searchText) && !rods.includes(searchText) && !aprm.includes(searchText)) {
+        return false;
+      }
+    }
+    return true;
+  });
+  
+  renderServerList(filtered);
+}
+
 async function fetchLiveServers() {
   const btn = document.getElementById('fetchServersBtn');
   const status = document.getElementById('serverStatus');
-  const select = document.getElementById('serverSelect');
 
-  // ✅ RATE LIMIT PROTECTION: 2.5s cooldown
+  // ✅ RATE LIMIT PROTECTION
   const now = Date.now();
   if (now - lastFetchTime < FETCH_COOLDOWN_MS) {
     const waitSec = ((FETCH_COOLDOWN_MS - (now - lastFetchTime)) / 1000).toFixed(1);
-    if (status) { status.textContent = `⏳ Please wait ${waitSec}s before refreshing...`; status.style.color = 'var(--yellow)'; }
+    if (status) { status.textContent = `⏳ Please wait ${waitSec}s...`; status.style.color = 'var(--yellow)'; }
     return;
   }
   lastFetchTime = now;
@@ -171,51 +208,32 @@ async function fetchLiveServers() {
 
   try {
     const response = await fetch(LIVE_API_URL);
+    if (response.status === 429) throw new Error('Rate limited. Wait a minute.');
     
-    // ✅ Detect HTTP 429 (Too Many Requests)
-    if (response.status === 429) {
-      throw new Error('Rate limited. Please wait a minute.');
-    }
-
     const json = await response.json();
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
 
     const allServers = json.data.servers;
     const currentTime = Date.now();
 
-    // ✅ STRICT ACTIVE FILTER:
-    // 1. Must have a state object.
-    // 2. Must have sent a heartbeat in the last 5 minutes (300,000 ms).
-    //    This prevents dead servers from showing up, but is lenient enough to avoid clock skew issues.
-    let servers = allServers.filter(s => {
+    // ✅ STRICT ACTIVE FILTER: Heartbeat < 2 minutes
+    allFetchedServers = allServers.filter(s => {
       if (!s || !s.state) return false;
       if (!s.lastHeartbeat) return false;
       const lastBeat = new Date(s.lastHeartbeat).getTime();
-      return (currentTime - lastBeat) < 300000; 
+      return (currentTime - lastBeat) < 120000; 
     });
 
-    // ✅ Sort newest-first by heartbeat
-    servers.sort((a, b) => {
+    // Sort newest-first
+    allFetchedServers.sort((a, b) => {
       const ta = a.lastHeartbeat ? new Date(a.lastHeartbeat).getTime() : 0;
       const tb = b.lastHeartbeat ? new Date(b.lastHeartbeat).getTime() : 0;
       return tb - ta;
     });
 
-    select.innerHTML = '<option value="">-- Select a Server --</option>';
+    // ✅ Initial render (applies current search/checkbox filters)
+    filterServerList();
 
-    servers.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.jobId;
-      const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
-      const players = (s.playerCount != null && s.playerCount > 0) ? s.playerCount : '—';
-      const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
-      const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
-      const label = `Job ID: ${s.jobId} | Players: ${players} | APRM: ${aprmTxt}% | Rods: ${rodTxt}%`;
-      opt.textContent = label;
-      select.appendChild(opt);
-    });
-
-    if (status) { status.textContent = `✅ Loaded ${servers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Fetch error:', error);
     if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
@@ -246,11 +264,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!data) throw new Error(`${unit} data not available`);
 
     const apiBurnValue = data['Fuel Burn (default 0.54)'];
-    if (apiBurnValue != null && apiBurnValue !== undefined) {
-      updateFuelBurnMultiplier(apiBurnValue);
-    } else {
-      fuelBurnMultiplier = 0.795;
-    }
+    if (apiBurnValue != null && apiBurnValue !== undefined) updateFuelBurnMultiplier(apiBurnValue);
+    else fuelBurnMultiplier = 0.795;
 
     const aprmNow = data.APRM;
     const currentRod = data['Avg. Rod'];
@@ -375,7 +390,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
 function toggleLiveUpdates() {
   if (liveUpdateActive) stopLiveUpdates();
   else {
-    if (!currentLiveJobId) { alert('Please load a server first (select a server and click "Load & Calculate").'); return; }
+    if (!currentLiveJobId) { alert('Please load a server first.'); return; }
     startLiveUpdates();
   }
 }
@@ -384,9 +399,7 @@ function startLiveUpdates() {
   liveUpdateActive = true;
   const btn = document.getElementById('liveToggleBtn');
   btn.textContent = '🔄 Live Updates: ON';
-  btn.style.background = 'var(--green)';
-  btn.style.color = 'white';
-  btn.style.borderColor = 'var(--green)';
+  btn.style.background = 'var(--green)'; btn.style.color = 'white'; btn.style.borderColor = 'var(--green)';
   liveUpdateInterval = setInterval(() => { loadServerState(currentLiveJobId, currentLiveUnit, true); }, 5000);
   lastUpdatedInterval = setInterval(() => {
     if (lastUpdatedAt) {
@@ -405,9 +418,6 @@ function stopLiveUpdates() {
   if (btn) { btn.textContent = '🔄 Live Updates: OFF'; btn.style.background = 'var(--panel-2)'; btn.style.color = 'var(--text)'; btn.style.borderColor = 'var(--border)'; }
 }
 
-// ══════════════════════════════════════════════
-// UNIT SWITCH LISTENER & INIT
-// ══════════════════════════════════════════════
 document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   radio.addEventListener('change', function() {
     currentLiveUnit = this.value;
