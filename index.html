@@ -207,8 +207,17 @@
         <span id="lastUpdatedText" style="font-size: 0.85rem; color: var(--muted);">Last updated: —</span>
       </div>
 
+      <!-- ✅ Row 7: Fuel Auto-Burn + Speed Selector + Dynamic Display -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; display: none;">🔥 Fuel Auto-Burn: OFF</button>
+        
+        <!-- ✅ NEW: Auto Burn Speed Selector (Hidden by default) -->
+        <select id="autoBurnSpeed" onchange="onBurnSpeedChange()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; display: none;">
+          <option value="0.530">Slow</option>
+          <option value="0.795" selected>Normal</option>
+          <option value="1.472">Fast</option>
+        </select>
+
         <span id="dynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 1.1rem; font-weight: bold; color: var(--accent); padding: 4px 8px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent); display: none;">—</span>
         <span id="fuelBurnInfo" style="font-size: 0.85rem; color: var(--muted); display: none;"></span>
       </div>
