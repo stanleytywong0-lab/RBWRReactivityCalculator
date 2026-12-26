@@ -7,50 +7,70 @@ function switchInputMode(mode) {
   const btnManual = document.getElementById('btnManual');
   const btnAuto = document.getElementById('btnAuto');
 
+  // Manual Burn Controls
   const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
+  const manualBurnSpeed = document.getElementById('manualBurnSpeed'); // ✅ NEW
+
+  // Auto Burn Controls
   const autoBurnBtn = document.getElementById('fuelBurnBtn');
   const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
   const autoBurnInfo = document.getElementById('fuelBurnInfo');
+  const autoBurnSpeed = document.getElementById('autoBurnSpeed'); // ✅ NEW
 
   if (mode === 'manual') {
+    // Show Manual Section
     manualSection.style.display = 'block';
     autoSection.style.display = 'none';
+    
+    // Update Tab Buttons
     btnManual.style.background = 'var(--accent)';
     btnManual.style.color = 'white';
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     
+    // ✅ Show Manual Burn Controls
     if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
     if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
     if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
+    if (manualBurnSpeed) manualBurnSpeed.style.display = 'inline-block'; 
     
+    // ✅ Hide Auto Burn Controls
     if (autoBurnBtn) autoBurnBtn.style.display = 'none';
     if (autoDynDisplay) autoDynDisplay.style.display = 'none';
     if (autoBurnInfo) autoBurnInfo.style.display = 'none';
+    if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; 
     
     stopLiveUpdates();
   } else {
+    // Show Auto Section
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
+    
+    // Update Tab Buttons
     btnAuto.style.background = 'var(--accent)';
     btnAuto.style.color = 'white';
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
     
+    // ✅ Hide Manual Burn Controls
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
     if (manualBurnInfo) manualBurnInfo.style.display = 'none';
+    if (manualBurnSpeed) manualBurnSpeed.style.display = 'none'; 
     
+    // Auto controls only visible when fuel is locked
     if (lockedFields.fuel) {
       if (autoBurnBtn) autoBurnBtn.style.display = 'inline-block';
       if (autoDynDisplay) autoDynDisplay.style.display = 'inline-block';
       if (autoBurnInfo) autoBurnInfo.style.display = 'inline-block';
+      if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block'; // ✅ Show Auto Speed
     } else {
       if (autoBurnBtn) autoBurnBtn.style.display = 'none';
       if (autoDynDisplay) autoDynDisplay.style.display = 'none';
       if (autoBurnInfo) autoBurnInfo.style.display = 'none';
+      if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; // ✅ Hide Auto Speed
     }
   }
 }
