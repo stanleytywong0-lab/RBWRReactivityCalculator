@@ -138,7 +138,7 @@ function recordAndAnalyzeBehavior(data) {
 // LIVE SERVER SYNC & API
 // ══════════════════════════════════════════════
 
-// ✅ NEW: Function to render the dropdown based on filters
+// ✅ Function to render the dropdown based on filters
 function renderServerList(serversToRender) {
   const select = document.getElementById('serverSelect');
   select.innerHTML = '<option value="">-- Select a Server --</option>';
@@ -151,7 +151,9 @@ function renderServerList(serversToRender) {
     const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
     const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
     const isPriv = s.isPrivate ? '🔒' : '🌍';
-    const label = `${isPriv} Job: ${s.jobId.substring(0, 8)}... | Rods: ${rodTxt}% | APRM: ${aprmTxt}%`;
+    
+    // ✅ UPDATED: Shows the FULL Job ID now
+    const label = `${isPriv} Job: ${s.jobId} | Rods: ${rodTxt}% | APRM: ${aprmTxt}%`;
     opt.textContent = label;
     select.appendChild(opt);
   });
@@ -163,7 +165,7 @@ function renderServerList(serversToRender) {
   }
 }
 
-// ✅ NEW: Function to filter the list based on search and checkbox
+// ✅ Function to filter the list based on search and checkbox
 function filterServerList() {
   const searchText = document.getElementById('serverSearch').value.toLowerCase();
   const hidePrivate = document.getElementById('hidePrivateCheck').checked;
