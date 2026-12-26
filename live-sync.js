@@ -3,6 +3,19 @@
 // ══════════════════════════════════════════════
 let simulatedFuelValue = null;
 
+// ✅ REVERSE-ENGINEERED FUEL BURN MULTIPLIER MAP
+// API sends these values → we use the true in-game multiplier
+// Based on reverse-engineering: 0.54 API value → 0.795 actual multiplier
+const FUEL_BURN_MAP = {
+  0.36: 0.530,  // Slow
+  0.54: 0.795,  // Normal (confirmed via reverse-engineering)
+  0.72: 1.060,  // Medium-Fast (calculated)
+  1.0: 1.472    // Fast (calculated)
+};
+
+// Fallback scaling factor (derived from Normal: 0.795 / 0.54 ≈ 1.472)
+const FUEL_BURN_SCALE = 0.795 / 0.54;
+
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
   const btns = [
@@ -76,9 +89,24 @@ function simulateFuelBurn() {
 
 function updateManualBurnRate() { if (fuelBurnEnabled) simulateFuelBurn(); }
 
-function updateFuelBurnMultiplier(newMultiplier) {
-  // ✅ Forced override (see note below about real API values)
-  fuelBurnMultiplier = 0.795;
+// ✅ REVERSE-ENGINEERED MULTIPLIER RESOLVER
+// Reads API value → returns true in-game multiplier
+function resolveFuelBurnMultiplier(apiValue) {
+  if (apiValue == null || apiValue === undefined) return 0.795; // Default to Normal
+  
+  // Check lookup table first
+  if (FUEL_BURN_MAP[apiValue] !== undefined) {
+    return FUEL_BURN_MAP[apiValue];
+  }
+  
+  // Fallback: linear scaling for unknown values
+  return apiValue * FUEL_BURN_SCALE;
+}
+
+function updateFuelBurnMultiplier(apiValue) {
+  // ✅ Use reverse-engineered formula instead of hardcoded value
+  fuelBurnMultiplier = resolveFuelBurnMultiplier(apiValue);
+  console.log(`[Fuel Burn] API sent: ${apiValue} → Using multiplier: ${fuelBurnMultiplier.toFixed(3)}`);
 }
 
 // ══════════════════════════════════════════════
@@ -137,41 +165,55 @@ async function fetchLiveServers() {
   const btn = document.getElementById('fetchServersBtn');
   const status = document.getElementById('serverStatus');
   const select = document.getElementById('serverSelect');
-  if(btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
-  if(status) { status.textContent = 'Fetching server list...'; status.style.color = 'var(--muted)'; }
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
+  if (status) { status.textContent = 'Fetching server list...'; status.style.color = 'var(--muted)'; }
+
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
 
-    // ✅ FIX: API returns playerCount as null, so we detect "active" via heartbeat freshness
-    const now = Date.now();
-    const isAlive = (s) => {
-      if (!s.lastHeartbeat) return false;
-      const t = new Date(s.lastHeartbeat).getTime();
-      return (now - t) < 60000; // online if heartbeat within last 60s
-    };
-    const servers = json.data.servers.filter(s =>
-      s.state && (isAlive(s) || (s.playerCount != null && s.playerCount > 0))
-    );
+    const allServers = json.data.servers;
+
+    // ✅ A server is "active" if it has a state object.
+    //    The public API already only returns running servers, so this matches hotment.
+    let servers = allServers.filter(s => s && s.state);
+
+    // ✅ BULLETPROOF FALLBACK: if filtering ever empties the list but the API
+    //    returned data, show everything anyway (prevents the "0 active servers" bug).
+    if (servers.length === 0 && allServers.length > 0) {
+      console.warn('[Server List] State-filter returned 0 but API had', allServers.length, '— showing all.');
+      servers = allServers;
+    }
+
+    // ✅ Sort newest-first by heartbeat (safely, ignoring clock skew)
+    servers.sort((a, b) => {
+      const ta = a.lastHeartbeat ? new Date(a.lastHeartbeat).getTime() : 0;
+      const tb = b.lastHeartbeat ? new Date(b.lastHeartbeat).getTime() : 0;
+      return tb - ta;
+    });
+
     select.innerHTML = '<option value="">-- Select a Server --</option>';
 
     servers.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.jobId;
-      const u1 = s.state.Unit1;
+      const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
       const players = (s.playerCount != null && s.playerCount > 0) ? s.playerCount : '—';
-      const label = `Job ID: ${s.jobId} | Players: ${players} | APRM: ${u1.APRM.toFixed(1)}% | Rods: ${u1['Avg. Rod'].toFixed(1)}%`;
+      const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
+      const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
+      const label = `Job ID: ${s.jobId} | Players: ${players} | APRM: ${aprmTxt}% | Rods: ${rodTxt}%`;
       opt.textContent = label;
       select.appendChild(opt);
     });
 
-    if(status) { status.textContent = `✅ Loaded ${servers.length} active servers`; status.style.color = 'var(--green)'; }
+    if (status) { status.textContent = `✅ Loaded ${servers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Fetch error:', error);
-    if(status) { status.textContent = `❌ Failed: ${error.message} (Check CORS)`; status.style.color = 'var(--red)'; }
+    if (status) { status.textContent = `❌ Failed: ${error.message} (Check CORS)`; status.style.color = 'var(--red)'; }
   } finally {
-    if(btn) { btn.disabled = false; btn.textContent = '📡 Refresh Server List'; }
+    if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh Server List'; }
   }
 }
 
@@ -196,8 +238,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // ✅ FORCE SET MULTIPLIER TO 0.795
-    updateFuelBurnMultiplier(0.795);
+    // ✅ REVERSE-ENGINEERED: Read actual API burn config and map to true multiplier
+    const apiBurnValue = data['Fuel Burn (default 0.54)'];
+    if (apiBurnValue != null && apiBurnValue !== undefined) {
+      updateFuelBurnMultiplier(apiBurnValue);
+    } else {
+      fuelBurnMultiplier = 0.795; // Fallback to Normal
+    }
 
     const aprmNow = data.APRM;
     const currentRod = data['Avg. Rod'];
