@@ -44,8 +44,29 @@ function simulateFuelBurn() {
     simulatedFuelValue = parseFloat(fuelInput.value);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
-  const manualSpeedSelect = document.getElementById('manualBurnSpeed');
-  const baseMultiplier = (manualSpeedSelect && manualSpeedSelect.value) ? parseFloat(manualSpeedSelect.value) : 0.795;
+
+  // ✅ FIX: Check which INPUT MODE is currently active
+  const manualSection = document.getElementById('manualInputSection');
+  const isManualMode = manualSection && manualSection.style.display !== 'none';
+
+  let baseMultiplier = 0.795; // Default Normal
+
+  if (isManualMode) {
+    // In Manual mode, ALWAYS use the Manual dropdown
+    const manualSpeedSelect = document.getElementById('manualBurnSpeed');
+    if (manualSpeedSelect && manualSpeedSelect.value) baseMultiplier = parseFloat(manualSpeedSelect.value);
+  } else {
+    // In Auto mode, use the Auto dropdown (only if Fuel is locked/visible)
+    const autoSpeedSelect = document.getElementById('autoBurnSpeed');
+    if (autoSpeedSelect && autoSpeedSelect.style.display !== 'none' && autoSpeedSelect.value) {
+        baseMultiplier = parseFloat(autoSpeedSelect.value);
+    } else {
+        // Fallback if Auto dropdown is hidden (Fuel unlocked)
+        const manualSpeedSelect = document.getElementById('manualBurnSpeed');
+        if (manualSpeedSelect && manualSpeedSelect.value) baseMultiplier = parseFloat(manualSpeedSelect.value);
+    }
+  }
+
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
   simulatedFuelValue -= burnPerRealSecond;
