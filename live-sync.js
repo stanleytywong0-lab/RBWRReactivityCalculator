@@ -4,17 +4,17 @@
 let simulatedFuelValue = null;
 
 // ✅ REVERSE-ENGINEERED FUEL BURN MULTIPLIER MAP
-// API sends these values → we use the true in-game multiplier
-// Based on reverse-engineering: 0.54 API value → 0.795 actual multiplier
 const FUEL_BURN_MAP = {
   0.36: 0.530,  // Slow
   0.54: 0.795,  // Normal (confirmed via reverse-engineering)
-  0.72: 1.060,  // Medium-Fast (calculated)
-  1.0: 1.472    // Fast (calculated)
+  0.72: 1.060,  // Medium-Fast
+  1.0: 1.472    // Fast
 };
-
-// Fallback scaling factor (derived from Normal: 0.795 / 0.54 ≈ 1.472)
 const FUEL_BURN_SCALE = 0.795 / 0.54;
+
+// ✅ Rate-limit / cooldown state
+let lastFetchTime = 0;
+const FETCH_COOLDOWN_MS = 2500; // 2.5 seconds between refreshes
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
@@ -89,22 +89,13 @@ function simulateFuelBurn() {
 
 function updateManualBurnRate() { if (fuelBurnEnabled) simulateFuelBurn(); }
 
-// ✅ REVERSE-ENGINEERED MULTIPLIER RESOLVER
-// Reads API value → returns true in-game multiplier
 function resolveFuelBurnMultiplier(apiValue) {
-  if (apiValue == null || apiValue === undefined) return 0.795; // Default to Normal
-  
-  // Check lookup table first
-  if (FUEL_BURN_MAP[apiValue] !== undefined) {
-    return FUEL_BURN_MAP[apiValue];
-  }
-  
-  // Fallback: linear scaling for unknown values
+  if (apiValue == null || apiValue === undefined) return 0.795;
+  if (FUEL_BURN_MAP[apiValue] !== undefined) return FUEL_BURN_MAP[apiValue];
   return apiValue * FUEL_BURN_SCALE;
 }
 
 function updateFuelBurnMultiplier(apiValue) {
-  // ✅ Use reverse-engineered formula instead of hardcoded value
   fuelBurnMultiplier = resolveFuelBurnMultiplier(apiValue);
   console.log(`[Fuel Burn] API sent: ${apiValue} → Using multiplier: ${fuelBurnMultiplier.toFixed(3)}`);
 }
@@ -166,28 +157,44 @@ async function fetchLiveServers() {
   const status = document.getElementById('serverStatus');
   const select = document.getElementById('serverSelect');
 
+  // ✅ RATE LIMIT PROTECTION: 2.5s cooldown
+  const now = Date.now();
+  if (now - lastFetchTime < FETCH_COOLDOWN_MS) {
+    const waitSec = ((FETCH_COOLDOWN_MS - (now - lastFetchTime)) / 1000).toFixed(1);
+    if (status) { status.textContent = `⏳ Please wait ${waitSec}s before refreshing...`; status.style.color = 'var(--yellow)'; }
+    return;
+  }
+  lastFetchTime = now;
+
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
   if (status) { status.textContent = 'Fetching server list...'; status.style.color = 'var(--muted)'; }
 
   try {
     const response = await fetch(LIVE_API_URL);
+    
+    // ✅ Detect HTTP 429 (Too Many Requests)
+    if (response.status === 429) {
+      throw new Error('Rate limited. Please wait a minute.');
+    }
+
     const json = await response.json();
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
 
     const allServers = json.data.servers;
+    const currentTime = Date.now();
 
-    // ✅ A server is "active" if it has a state object.
-    //    The public API already only returns running servers, so this matches hotment.
-    let servers = allServers.filter(s => s && s.state);
+    // ✅ STRICT ACTIVE FILTER:
+    // 1. Must have a state object.
+    // 2. Must have sent a heartbeat in the last 5 minutes (300,000 ms).
+    //    This prevents dead servers from showing up, but is lenient enough to avoid clock skew issues.
+    let servers = allServers.filter(s => {
+      if (!s || !s.state) return false;
+      if (!s.lastHeartbeat) return false;
+      const lastBeat = new Date(s.lastHeartbeat).getTime();
+      return (currentTime - lastBeat) < 300000; 
+    });
 
-    // ✅ BULLETPROOF FALLBACK: if filtering ever empties the list but the API
-    //    returned data, show everything anyway (prevents the "0 active servers" bug).
-    if (servers.length === 0 && allServers.length > 0) {
-      console.warn('[Server List] State-filter returned 0 but API had', allServers.length, '— showing all.');
-      servers = allServers;
-    }
-
-    // ✅ Sort newest-first by heartbeat (safely, ignoring clock skew)
+    // ✅ Sort newest-first by heartbeat
     servers.sort((a, b) => {
       const ta = a.lastHeartbeat ? new Date(a.lastHeartbeat).getTime() : 0;
       const tb = b.lastHeartbeat ? new Date(b.lastHeartbeat).getTime() : 0;
@@ -211,7 +218,7 @@ async function fetchLiveServers() {
     if (status) { status.textContent = `✅ Loaded ${servers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Fetch error:', error);
-    if (status) { status.textContent = `❌ Failed: ${error.message} (Check CORS)`; status.style.color = 'var(--red)'; }
+    if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh Server List'; }
   }
@@ -238,12 +245,11 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
-    // ✅ REVERSE-ENGINEERED: Read actual API burn config and map to true multiplier
     const apiBurnValue = data['Fuel Burn (default 0.54)'];
     if (apiBurnValue != null && apiBurnValue !== undefined) {
       updateFuelBurnMultiplier(apiBurnValue);
     } else {
-      fuelBurnMultiplier = 0.795; // Fallback to Normal
+      fuelBurnMultiplier = 0.795;
     }
 
     const aprmNow = data.APRM;
