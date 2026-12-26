@@ -1,8 +1,17 @@
-# RBWRReactivityCalculator
-https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/
+# RBWR Reactivity Calculator
 
-The website will be continue update
+🔗 **Live Website:** https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/
 
-RBMK type still on maintenance
+This website will continue to be updated.
 
-Live data provided by hotment.dev
+⚠️ RBMK type still on maintenance.
+
+---
+
+## Credits & Attributions
+
+**Live data provided by [hotment.dev](https://rbwr.hotment.dev)**
+
+### RBWR Hotment API
+- **License:** MIT License
+- **Website:** https://rbwr.hotment.dev
