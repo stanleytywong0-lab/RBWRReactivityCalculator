@@ -100,18 +100,21 @@ function toggleFieldLock(field) {
     const burnBtn = document.getElementById('fuelBurnBtn');
     const dynDisplay = document.getElementById('dynamicFuelDisplay');
     const burnInfo = document.getElementById('fuelBurnInfo');
+    const autoBurnSpeed = document.getElementById('autoBurnSpeed'); // ✅ Ensure this is here
     
     if (burnBtn && dynDisplay && burnInfo) {
       if (lockedFields.fuel) {
         burnBtn.style.display = 'inline-block';
         dynDisplay.style.display = 'inline-block';
         burnInfo.style.display = 'inline-block';
+        if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block'; // ✅ Show it when locked
         
         if (fuelBurnEnabled) toggleFuelBurn();
       } else {
         burnBtn.style.display = 'none';
         dynDisplay.style.display = 'none';
         burnInfo.style.display = 'none';
+        if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; // ✅ Hide it when unlocked
       }
     }
   }
