@@ -5,12 +5,10 @@ let simulatedFuelValue = null;
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
-  
   const btns = [
     document.getElementById('manualFuelBurnBtn'),
     document.getElementById('fuelBurnBtn')
   ];
-  
   btns.forEach(btn => {
     if (!btn) return;
     if (fuelBurnEnabled) {
@@ -25,7 +23,6 @@ function toggleFuelBurn() {
       btn.style.borderColor = 'var(--border)';
     }
   });
-
   if (fuelBurnEnabled) startFuelBurnSimulation();
   else stopFuelBurnSimulation();
 }
@@ -36,69 +33,52 @@ function startFuelBurnSimulation() {
 }
 
 function stopFuelBurnSimulation() {
-  if (fuelBurnInterval) { 
-    clearInterval(fuelBurnInterval); 
-    fuelBurnInterval = null; 
-  }
+  if (fuelBurnInterval) { clearInterval(fuelBurnInterval); fuelBurnInterval = null; }
   simulatedFuelValue = null;
 }
 
 function simulateFuelBurn() {
-  if (!fuelBurnEnabled) return; 
-
+  if (!fuelBurnEnabled) return;
   const fuelInput = document.getElementById('fuel');
   const aprmRaw = document.getElementById('aprm').value;
   const currentAPRM = parseFloat(aprmRaw) || 0;
-  
   if (simulatedFuelValue === null) {
     simulatedFuelValue = parseFloat(fuelInput.value);
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
-  
-  // ✅ DYNAMIC MULTIPLIER: Reads Manual Dropdown, falls back to 0.795
   const manualSpeedSelect = document.getElementById('manualBurnSpeed');
   const baseMultiplier = (manualSpeedSelect && manualSpeedSelect.value) ? parseFloat(manualSpeedSelect.value) : 0.795;
-  
   const burnRatePerHour = baseMultiplier * (currentAPRM / 100) * 10;
   const burnPerRealSecond = burnRatePerHour / 3600;
-  
   simulatedFuelValue -= burnPerRealSecond;
   simulatedFuelValue = Math.max(0, simulatedFuelValue);
-  
   const formattedFuel = simulatedFuelValue.toFixed(2);
   fuelInput.value = formattedFuel;
-  
   const cardFuel = document.getElementById('cardFuel');
   if (cardFuel) cardFuel.textContent = formattedFuel + '%';
-
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   if (manualDynDisplay) {
     manualDynDisplay.textContent = formattedFuel + '%';
     manualDynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { if(manualDynDisplay) manualDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
-  
   const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
   if (autoDynDisplay) {
     autoDynDisplay.textContent = formattedFuel + '%';
     autoDynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
-  
-  // ✅ UPDATED: 3 decimal places for APRM in burn info
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
   if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(3)}%`;
-  
   const autoBurnInfo = document.getElementById('fuelBurnInfo');
   if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(3)}% APRM)`;
 }
 
-function updateManualBurnRate() {
-  if (fuelBurnEnabled) simulateFuelBurn();
-}
+function updateManualBurnRate() { if (fuelBurnEnabled) simulateFuelBurn(); }
 
 function updateFuelBurnMultiplier(newMultiplier) {
-  fuelBurnMultiplier = 0.795; // ✅ Force override regardless of API
+  // ✅ Forced override (see note below about real API values)
+  fuelBurnMultiplier = 0.795;
 }
 
 // ══════════════════════════════════════════════
@@ -111,12 +91,9 @@ function recordAndAnalyzeBehavior(data) {
   const r2 = data.Recirc2;
   const aprm = data.APRM;
   if (aprm == null) return;
-
   aprmHistory.push({ t: now, aprm, rod, r1, r2 });
   if (aprmHistory.length > 24) aprmHistory.shift();
-
   if (aprmHistory.length < 4) { behaviorVerdict = 'Collecting data…'; return; }
-
   const win = aprmHistory.slice(-12);
   const rates = [];
   for (let i = 1; i < win.length; i++) {
@@ -124,7 +101,6 @@ function recordAndAnalyzeBehavior(data) {
     if (dt > 0) rates.push((win[i].aprm - win[i-1].aprm) / dt);
   }
   if (rates.length < 3) { behaviorVerdict = 'Collecting data…'; return; }
-
   const floor = 0.001;
   let flips = 0, lastSign = 0;
   for (const r of rates) {
@@ -133,24 +109,20 @@ function recordAndAnalyzeBehavior(data) {
     if (lastSign !== 0 && s !== lastSign) flips++;
     lastSign = s;
   }
-
   let isAcceleratingDrop = false;
   if (rates.length >= 3) {
     const recentRates = rates.slice(-3);
     const allNegative = recentRates.every(r => r < -0.002);
-    const gettingSteeper = recentRates[recentRates.length - 1] < recentRates[0]; 
+    const gettingSteeper = recentRates[recentRates.length - 1] < recentRates[0];
     if (allNegative && gettingSteeper) isAcceleratingDrop = true;
   }
-
   const vals = win.map(w => w.aprm);
   const amp = Math.max(...vals) - Math.min(...vals);
-
   const p = aprmHistory[aprmHistory.length - 2];
   const c = aprmHistory[aprmHistory.length - 1];
   const rodDelta = (p.rod != null && c.rod != null) ? Math.abs(c.rod - p.rod) : 0;
   const recDelta = (p.r1 != null && c.r1 != null ? Math.abs(c.r1 - p.r1) : 0) + (p.r2 != null && c.r2 != null ? Math.abs(c.r2 - p.r2) : 0);
   const perturbed = rodDelta > 0.1 || recDelta > 0.5;
-
   if (isAcceleratingDrop) { behaviorVerdict = '📉 Accelerating Drop → Self-Circulating'; behaviorConfidence = 85; }
   else if (flips >= 2 && amp > 1.0) { behaviorVerdict = '🌀 Oscillating → Self-Circulating'; behaviorConfidence = 80; }
   else if (perturbed && flips <= 1 && amp < 0.6) { behaviorVerdict = '📉 Settling → Stable/Classic'; behaviorConfidence = 65; }
@@ -165,23 +137,31 @@ async function fetchLiveServers() {
   const btn = document.getElementById('fetchServersBtn');
   const status = document.getElementById('serverStatus');
   const select = document.getElementById('serverSelect');
-
   if(btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
   if(status) { status.textContent = 'Fetching server list...'; status.style.color = 'var(--muted)'; }
-
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
 
-    const servers = json.data.servers.filter(s => s.state && s.playerCount > 0);
+    // ✅ FIX: API returns playerCount as null, so we detect "active" via heartbeat freshness
+    const now = Date.now();
+    const isAlive = (s) => {
+      if (!s.lastHeartbeat) return false;
+      const t = new Date(s.lastHeartbeat).getTime();
+      return (now - t) < 60000; // online if heartbeat within last 60s
+    };
+    const servers = json.data.servers.filter(s =>
+      s.state && (isAlive(s) || (s.playerCount != null && s.playerCount > 0))
+    );
     select.innerHTML = '<option value="">-- Select a Server --</option>';
 
     servers.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.jobId;
       const u1 = s.state.Unit1;
-      const label = `Job ID: ${s.jobId} | Players: ${s.playerCount} | APRM: ${u1.APRM.toFixed(1)}% | Rods: ${u1['Avg. Rod'].toFixed(1)}%`;
+      const players = (s.playerCount != null && s.playerCount > 0) ? s.playerCount : '—';
+      const label = `Job ID: ${s.jobId} | Players: ${players} | APRM: ${u1.APRM.toFixed(1)}% | Rods: ${u1['Avg. Rod'].toFixed(1)}%`;
       opt.textContent = label;
       select.appendChild(opt);
     });
@@ -207,17 +187,11 @@ function loadSelectedServer() {
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
-
-  if (!isAutoRefresh && !silent && status) {
-    status.textContent = 'Loading server state...';
-    status.style.color = 'var(--muted)';
-  }
-
+  if (!isAutoRefresh && !silent && status) { status.textContent = 'Loading server state...'; status.style.color = 'var(--muted)'; }
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
     const server = json.data.servers.find(s => s.jobId === jobId);
-
     if (!server || !server.state) throw new Error('Server state not found');
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
@@ -229,29 +203,21 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const currentRod = data['Avg. Rod'];
     const currentRecirc1 = data.Recirc1;
     const currentRecirc2 = data.Recirc2;
-
     let touched = false;
     if (prevRod !== null && currentRod !== null && Math.abs(currentRod - prevRod) > 0.1) touched = true;
     if (prevRecirc1 !== null && currentRecirc1 !== null && Math.abs(currentRecirc1 - prevRecirc1) > 0.5) touched = true;
     if (prevRecirc2 !== null && currentRecirc2 !== null && Math.abs(currentRecirc2 - prevRecirc2) > 0.5) touched = true;
-    
     isReactorTouched = touched;
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     if (!touched && previousAPRM !== null && aprmNow !== null) purePhysicsAPRMRate = (aprmNow - previousAPRM) / 5;
-    
-    previousAPRM = aprmNow;
-    prevRod = currentRod;
-    prevRecirc1 = currentRecirc1;
-    prevRecirc2 = currentRecirc2;
+    previousAPRM = aprmNow; prevRod = currentRod; prevRecirc1 = currentRecirc1; prevRecirc2 = currentRecirc2;
 
-    // ✅ UPDATED: 3 decimal places for APRM card
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
       rateEl.textContent = `(${aprmDelta > 0 ? '+' : ''}${aprmDelta}%/s)`;
       rateEl.style.color = aprmDelta > 0 ? 'var(--red)' : (aprmDelta < 0 ? 'var(--yellow)' : 'var(--muted)');
     } else { rateEl.textContent = ''; }
-    
     document.getElementById('cardXenon').textContent = data.Xenon !== null ? (data.Xenon * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardIodine').textContent = data.Iodine !== null ? (data.Iodine * 100).toFixed(2) + '%' : '—';
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
@@ -261,10 +227,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
-    
+
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
-
     if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
@@ -295,34 +260,25 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
 
     if (typeDetectionEnabled) {
       recordAndAnalyzeBehavior(data);
-
       const recirc1 = data.Recirc1 || 0;
       const recirc2 = data.Recirc2 || 0;
       const nextRecirc = data.estimated_next_recirc;
       const override = document.getElementById('autoTypeOverride').value;
-      
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
-      
       let detectedType = 'Classic';
-
-      if (override !== 'Auto') {
-        detectedType = override;
-      } else {
-        if (isScrammed || isLowPower) {
-          detectedType = 'Classic'; 
-        } else {
+      if (override !== 'Auto') { detectedType = override; }
+      else {
+        if (isScrammed || isLowPower) { detectedType = 'Classic'; }
+        else {
           if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
           else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
-          else detectedType = 'Classic'; 
-
+          else detectedType = 'Classic';
           if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) detectedType = 'Self-Circulating';
         }
       }
-
       document.getElementById('reactorType').value = detectedType;
       onReactorTypeChange();
-
       const typeEl = document.getElementById('liveDetectedType');
       if (typeEl) {
         const suffix = override !== 'Auto' ? ' (Forced)' : '';
@@ -332,7 +288,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
         else typeEl.style.color = 'var(--accent)';
       }
-
       const behEl = document.getElementById('liveBehaviorText');
       if (behEl) {
         behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
@@ -349,22 +304,12 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
     }
 
-    if (!fuelBurnEnabled) {
-      updatePreviews();
-      isLiveRefresh = true;
-      calculateSnapshot();
-      isLiveRefresh = false;
-    }
-
+    if (!fuelBurnEnabled) { updatePreviews(); isLiveRefresh = true; calculateSnapshot(); isLiveRefresh = false; }
     if (dynamicSimRunning) { simIodine = (data.Iodine * 100) / 100.0; simXenon = (data.Xenon * 100) / 100.0; }
     else if (staticTransientActive) { reRunStaticTransient(); }
 
     lastUpdatedAt = Date.now();
-
-    if (status && !silent) {
-      status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`;
-      status.style.color = 'var(--green)';
-    }
+    if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
@@ -389,9 +334,7 @@ function startLiveUpdates() {
   btn.style.background = 'var(--green)';
   btn.style.color = 'white';
   btn.style.borderColor = 'var(--green)';
-
   liveUpdateInterval = setInterval(() => { loadServerState(currentLiveJobId, currentLiveUnit, true); }, 5000);
-
   lastUpdatedInterval = setInterval(() => {
     if (lastUpdatedAt) {
       const elapsed = Math.floor((Date.now() - lastUpdatedAt) / 1000);
@@ -409,18 +352,19 @@ function stopLiveUpdates() {
   if (btn) { btn.textContent = '🔄 Live Updates: OFF'; btn.style.background = 'var(--panel-2)'; btn.style.color = 'var(--text)'; btn.style.borderColor = 'var(--border)'; }
 }
 
+// ══════════════════════════════════════════════
+// UNIT SWITCH LISTENER & INIT
+// ══════════════════════════════════════════════
 document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   radio.addEventListener('change', function() {
     currentLiveUnit = this.value;
     if (currentLiveJobId) {
       const wasActive = liveUpdateActive;
       if (wasActive) stopLiveUpdates();
-
       simStep = 0; simLabels = []; simIodineData = []; simXenonData = []; simPeriodData = [];
       if (simChartI) { simChartI.data.labels = []; simChartI.data.datasets[0].data = []; simChartI.data.datasets[1].data = []; simChartI.update(); }
       if (simChartX) { simChartX.data.labels = []; simChartX.data.datasets[0].data = []; simChartX.data.datasets[1].data = []; simChartX.update(); }
       if (simChartP) { simChartP.data.labels = []; simChartP.data.datasets[0].data = []; simChartP.data.datasets[1].data = []; simChartP.update(); }
-
       loadServerState(currentLiveJobId, currentLiveUnit);
       if (wasActive) startLiveUpdates();
     }
