@@ -162,9 +162,22 @@
       <div id="reactorStatusText" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 8px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);">Status: Waiting for data...</div>
       <div id="liveDataWarning"></div>
 
+      <!-- Row 4: Fetch Server + Search + Dropdown -->
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap;">📡 Refresh Server List</button>
-        <select id="serverSelect" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
+        
+        <!-- ✅ NEW: Search Bar -->
+        <input type="text" id="serverSearch" placeholder="🔍 Search Job ID or Rods..." oninput="filterServerList()" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
+        
+        <!-- ✅ NEW: Hide Private Servers Checkbox -->
+        <label style="font-size: 0.85rem; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 5px;">
+          <input type="checkbox" id="hidePrivateCheck" checked onchange="filterServerList()"> Hide Private
+        </label>
+      </div>
+
+      <!-- Server Dropdown -->
+      <div style="margin-bottom: 16px;">
+        <select id="serverSelect" style="width: 100%; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
           <option value="">-- Select a Server --</option>
         </select>
       </div>
