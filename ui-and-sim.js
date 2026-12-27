@@ -446,10 +446,23 @@ function calculateSnapshot() {
     warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
-    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
+    warnEl.textContent = "🚨 DANGER: Positive void coefficient. MCP (Recirculation) is INVERSE (Higher flow = LOWER power). Pressure drops INCREASE power.";
     warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);padding:12px;border-radius:6px;font-weight:bold;';
     rmkChecklist.style.display = 'block';
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
+    
+    // ✅ UPDATED V2.2 CHECKLIST
+    rmkChecklist.innerHTML = `
+      <h4 style="color: var(--accent); margin-bottom: 6px;">RBMK Specific Rules (V2.2):</h4>
+      <ul style="margin-left: 18px; color: var(--muted); line-height: 1.6;">
+        <li>1. <b>Voiding Fraction:</b> Typically 0-20%. >20% is safe ONLY if Drum Level > 1.5m.</li>
+        <li>2. <b>Overheating:</b> Alarm at 60%. <b>AZ-3 trips at 55%</b> (drops power to 20% APRM).</li>
+        <li>3. <b>Drum Level:</b> Keep > 1.0m (or 1.5m if Demand > 1000MW). High level (>1.0m) drops Steam Quality & power.</li>
+        <li>4. <b>MCP (Recirculation):</b> INVERSE direction. Higher MCP flow = LOWER power. Startup: U1=60%, U2=69%.</li>
+        <li>5. <b>Pressure:</b> Keep at 7.1 MPa (7100 kPa). Fluctuations cause major power disruptions.</li>
+        <li>6. <b>Rod Control:</b> Auto-control NOT recommended (pulls in banks, messes up LPRM/Temp balance).</li>
+      </ul>
+    `;
   }
 
   document.getElementById('factorTable').innerHTML = `
@@ -1012,4 +1025,36 @@ function renderDuration(history, sfAt, snap) {
   }
   html += `</div></div>`;
   return html;
+}
+
+// ✅ NEW: V2.2 AZ Protection Risk Calculator
+function updateAZProtectionStatus(type, aprm, pressure) {
+  const box = document.getElementById('azProtectionBox');
+  const list = document.getElementById('azStatusList');
+  
+  if (type !== 'RBMK') {
+    box.style.display = 'none';
+    return;
+  }
+  
+  box.style.display = 'block';
+  let risks = [];
+  
+  // AZ-5 (Scram) Thresholds
+  if (aprm >= 125) risks.push(`<span style="color:var(--red);font-weight:bold;">🔴 CRITICAL: AZ-5 SCRAM TRIGGERED (APRM ≥ 125%)</span>`);
+  else if (aprm > 110) risks.push(`<span style="color:var(--orange);font-weight:bold;">🟠 HIGH RISK: AZ-1 Trip (> 110% APRM)</span>`);
+  
+  // Pressure Thresholds (Converted MPa to kPa)
+  if (pressure >= 10000) risks.push(`<span style="color:var(--red);font-weight:bold;">🔴 CRITICAL: AZ-5 SCRAM TRIGGERED (Pressure ≥ 10 MPa)</span>`);
+  else if (pressure > 8500) risks.push(`<span style="color:var(--orange);font-weight:bold;">🟠 HIGH RISK: AZ-2 Trip (> 8.5 MPa)</span>`);
+  
+  // Safe Operating Range
+  if (risks.length === 0) {
+    list.innerHTML = `<span style="color:var(--green);">✅ All parameters within safe operating limits.</span><br>
+      <span style="font-size:0.75rem;color:var(--muted);">AZ-1: >110% APRM | AZ-2: >8.5 MPa | AZ-5: >125% APRM or >10 MPa</span>`;
+    box.style.borderLeftColor = 'var(--green)';
+  } else {
+    list.innerHTML = risks.join('<br>');
+    box.style.borderLeftColor = aprm >= 125 || pressure >= 10000 ? 'var(--red)' : 'var(--orange)';
+  }
 }
