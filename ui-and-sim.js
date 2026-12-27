@@ -201,18 +201,57 @@ function toggleFuelBurn() {
 }
 
 function onReactorTypeChange() {
-  const type = document.getElementById('reactorType').value;
+  const typeSelect = document.getElementById('reactorType');
+  const type = typeSelect.value;
   const natEl = document.getElementById('natCircOut');
   const recircWarn = document.getElementById('rmkRecircWarning');
   const pressureField = document.getElementById('pressureField');
 
-  if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
-  else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
-  else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
-  else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
+  // ✅ 1. Apply Unique Defaults based on Reactor Type
+  const selectedOption = typeSelect.options[typeSelect.selectedIndex];
+  if (selectedOption && selectedOption.getAttribute('data-defaults')) {
+    try {
+      const defaults = JSON.parse(selectedOption.getAttribute('data-defaults'));
+      
+      // Only update if the user hasn't manually locked/changed them significantly, 
+      // or just force update to show the "Recommended" state.
+      document.getElementById('aprm').value = defaults.aprm;
+      document.getElementById('recirc').value = defaults.recirc;
+      document.getElementById('temp').value = defaults.temp;
+      document.getElementById('rods').value = defaults.rods;
+      document.getElementById('fuel').value = defaults.fuel;
+      document.getElementById('xenon').value = defaults.xenon;
+      document.getElementById('pressure').value = defaults.pressure;
+      
+      // Update previews immediately
+      updatePreviews();
+    } catch (e) {
+      console.error("Error parsing defaults:", e);
+    }
+  }
 
-  recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
+  // ✅ 2. Update UI Text & Warnings
+  if (type === 'Stable') {
+    natEl.textContent = "Natural Circulation: Minimal (Highly Dampened)";
+    recircWarn.style.display = 'none';
+  } else if (type === 'Classic') {
+    natEl.textContent = "Natural Circulation: Moderate (Standard BWR)";
+    recircWarn.style.display = 'none';
+  } else if (type === 'Self-Circulating') {
+    natEl.textContent = "Natural Circulation: High (Prone to Oscillation)";
+    recircWarn.style.display = 'none';
+  } else if (type === 'RBMK') {
+    natEl.textContent = "Natural Circulation: Variable (INVERSE MCP LOGIC)";
+    recircWarn.style.display = 'block';
+    recircWarn.innerHTML = "⚠️ RBMK INVERSE: Increasing Recirculation (MCP) drives power DOWN. Keep Rods away from 60-80% zone!";
+  }
+
   if (pressureField) pressureField.style.display = (type === 'Classic') ? 'none' : 'block';
+  
+  // Recalculate snapshot with new defaults
+  if (document.getElementById('snapshotPanel').classList.contains('visible')) {
+      calculateSnapshot();
+  }
 }
 
 function toggleSimMode() {
