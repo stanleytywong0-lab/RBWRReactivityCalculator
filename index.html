@@ -45,66 +45,52 @@
       <div class="grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
         <div class="field">
           <label for="reactorType">Reactor Configuration</label>
-          <!-- ✅ UPDATED: Added data-defaults for each reactor type -->
-          <select id="reactorType" onchange="onReactorTypeChange()">
-            <option value="Stable" data-defaults='{"aprm":90, "recirc":30, "temp":290, "rods":70, "fuel":60, "xenon":30, "pressure":7200}'>
-              Stable (Natural Circulation: Minimal, Stability: High)
-            </option>
-            <option value="Classic" selected data-defaults='{"aprm":80, "recirc":50, "temp":280, "rods":60, "fuel":54.21, "xenon":44.4, "pressure":7100}'>
-              Classic (Natural Circulation: Moderate, Stability: Medium)
-            </option>
-            <option value="Self-Circulating" data-defaults='{"aprm":70, "recirc":80, "temp":275, "rods":50, "fuel":45, "xenon":55, "pressure":7000}'>
-              Self-Circulating (Natural Circulation: High, Stability: Low)
-            </option>
-            <option value="RBMK" data-defaults='{"aprm":60, "recirc":60, "temp":270, "rods":40, "fuel":50, "xenon":50, "pressure":7100}'>
-              RBMK (Natural Circulation: Variable, Stability: Very Low)
-            </option>
+          <select id="reactorType" onchange="onReactorTypeChange(); updatePreviews();">
+            <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
+            <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
+            <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
+            <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
           </select>
-          <div class="derived" style="color: var(--accent); font-weight: bold;">⚠️ Changing type will update input defaults!</div>
         </div>
       </div>
 
       <div class="grid">
         <div class="field">
-          <!-- ✅ UPDATED: max="150" to allow >100% APRM -->
           <label for="aprm">APRM — Reactor Power (%) <span class="hint">[0–150]</span></label>
-          <input type="number" id="aprm" value="80" min="0" max="150" step="0.001">
+          <input type="number" id="aprm" value="" min="0" max="150" step="0.001" placeholder="Enter APRM">
           <div class="derived" id="baseVoidOut">Base Void Coeff: —</div>
         </div>
         <div class="field">
           <label for="recirc">Recirculation Pump (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="recirc" value="50" min="0" max="100" step="0.1">
+          <input type="number" id="recirc" value="" min="0" max="100" step="0.1" placeholder="Enter Recirc">
           <div class="derived" id="voidOut">Void Coeff: —</div>
           <div class="derived" id="natCircOut" style="border-left-color: var(--purple); color: var(--purple); font-weight: bold;">Natural Circulation: Moderate</div>
           <div id="rmkRecircWarning" style="display: none; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red); padding: 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">⚠️ RBMK INVERSE: Increasing recirculation drives power DOWN.</div>
         </div>
         <div class="field">
           <label for="temp">Core Temperature (°C) <span class="hint">[20–360]</span></label>
-          <input type="number" id="temp" value="280" min="20" max="360" step="1">
+          <input type="number" id="temp" value="" min="20" max="360" step="1" placeholder="Enter Temp">
           <div class="derived" id="densityOut">Water Density: —</div>
         </div>
         <div class="field">
           <label for="rods">Control Rods Pulled (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="rods" value="60" min="0" max="100" step="0.1">
+          <input type="number" id="rods" value="" min="0" max="100" step="0.1" placeholder="Enter Rods">
           <div class="derived">0% = fully in · 100% = fully out</div>
         </div>
         
-        <!-- ✅ FUEL FIELD WITH MANUAL AUTO-BURN CONTROLS & SPEED SELECTOR -->
+        <!-- FUEL FIELD -->
         <div class="field" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 4px;">
           <label for="fuel">Fuel Remaining (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="fuel" value="54.21" min="0" max="100" step="0.01">
+          <input type="number" id="fuel" value="" min="0" max="100" step="0.01" placeholder="Enter Fuel">
           <div class="derived">Percentage of original fuel</div>
           
           <div id="manualBurnControls" style="display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap;">
             <button id="manualFuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 6px 12px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem;">🔥 Fuel Auto-Burn: OFF</button>
-            
-            <!-- ✅ NEW: Manual Burn Speed Dropdown -->
             <select id="manualBurnSpeed" onchange="updateManualBurnRate()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.8rem;">
-              <option value="0.54">Slow</option>
+              <option value="0.530">Slow</option>
               <option value="0.795" selected>Normal</option>
-              <option value="1.20">Fast</option>
+              <option value="1.472">Fast</option>
             </select>
-
             <span id="manualDynamicFuelDisplay" style="font-family: 'Consolas', monospace; font-size: 0.95rem; font-weight: bold; color: var(--accent); padding: 3px 6px; background: rgba(77,166,255,0.1); border-radius: 4px; border: 1px solid var(--accent);">—</span>
             <span id="manualFuelBurnInfo" style="font-size: 0.75rem; color: var(--muted);"></span>
           </div>
@@ -112,12 +98,12 @@
 
         <div class="field">
           <label for="xenon">Xenon Poisoning (%) <span class="hint">[0–100]</span></label>
-          <input type="number" id="xenon" value="44.4" min="0" max="100" step="0.1">
+          <input type="number" id="xenon" value="" min="0" max="100" step="0.1" placeholder="Enter Xenon">
           <div class="derived">0% = fresh · 100% = max poison</div>
         </div>
         <div class="field" id="pressureField">
           <label for="pressure">Steam Pressure (kPa) <span class="hint">[0–10000]</span></label>
-          <input type="number" id="pressure" value="7100" min="0" max="10000" step="10">
+          <input type="number" id="pressure" value="" min="0" max="10000" step="10" placeholder="Enter Pressure">
           <div class="derived" id="pressureOut">RBMK Base: 7100 kPa</div>
         </div>
       </div>
