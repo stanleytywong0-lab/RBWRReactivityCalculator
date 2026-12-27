@@ -45,12 +45,22 @@
       <div class="grid" style="grid-template-columns: 1fr; margin-bottom: 16px;">
         <div class="field">
           <label for="reactorType">Reactor Configuration</label>
-          <select id="reactorType" onchange="updatePreviews(); onReactorTypeChange();">
-            <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
-            <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
-            <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
-            <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
+          <!-- ✅ UPDATED: Added data-defaults for each reactor type -->
+          <select id="reactorType" onchange="onReactorTypeChange()">
+            <option value="Stable" data-defaults='{"aprm":90, "recirc":30, "temp":290, "rods":70, "fuel":60, "xenon":30, "pressure":7200}'>
+              Stable (Natural Circulation: Minimal, Stability: High)
+            </option>
+            <option value="Classic" selected data-defaults='{"aprm":80, "recirc":50, "temp":280, "rods":60, "fuel":54.21, "xenon":44.4, "pressure":7100}'>
+              Classic (Natural Circulation: Moderate, Stability: Medium)
+            </option>
+            <option value="Self-Circulating" data-defaults='{"aprm":70, "recirc":80, "temp":275, "rods":50, "fuel":45, "xenon":55, "pressure":7000}'>
+              Self-Circulating (Natural Circulation: High, Stability: Low)
+            </option>
+            <option value="RBMK" data-defaults='{"aprm":60, "recirc":60, "temp":270, "rods":40, "fuel":50, "xenon":50, "pressure":7100}'>
+              RBMK (Natural Circulation: Variable, Stability: Very Low)
+            </option>
           </select>
+          <div class="derived" style="color: var(--accent); font-weight: bold;">⚠️ Changing type will update input defaults!</div>
         </div>
       </div>
 
