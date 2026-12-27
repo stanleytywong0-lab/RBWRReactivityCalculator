@@ -7,7 +7,7 @@ const FUEL_BURN_SCALE = 0.795 / 0.54;
 
 let lastFetchTime = 0;
 const FETCH_COOLDOWN_MS = 2500;
-let allFetchedServers = []; // ✅ Store servers globally for searching
+let allFetchedServers = [];
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
@@ -45,25 +45,22 @@ function simulateFuelBurn() {
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
 
-  // ✅ FIX: Check which INPUT MODE is currently active
+  // ✅ SMART SPEED DETECTION: Check which input mode is active
   const manualSection = document.getElementById('manualInputSection');
   const isManualMode = manualSection && manualSection.style.display !== 'none';
 
-  let baseMultiplier = 0.795; // Default Normal
+  let baseMultiplier = 0.795;
 
   if (isManualMode) {
-    // In Manual mode, ALWAYS use the Manual dropdown
     const manualSpeedSelect = document.getElementById('manualBurnSpeed');
     if (manualSpeedSelect && manualSpeedSelect.value) baseMultiplier = parseFloat(manualSpeedSelect.value);
   } else {
-    // In Auto mode, use the Auto dropdown (only if Fuel is locked/visible)
     const autoSpeedSelect = document.getElementById('autoBurnSpeed');
     if (autoSpeedSelect && autoSpeedSelect.style.display !== 'none' && autoSpeedSelect.value) {
-        baseMultiplier = parseFloat(autoSpeedSelect.value);
+      baseMultiplier = parseFloat(autoSpeedSelect.value);
     } else {
-        // Fallback if Auto dropdown is hidden (Fuel unlocked)
-        const manualSpeedSelect = document.getElementById('manualBurnSpeed');
-        if (manualSpeedSelect && manualSpeedSelect.value) baseMultiplier = parseFloat(manualSpeedSelect.value);
+      const manualSpeedSelect = document.getElementById('manualBurnSpeed');
+      if (manualSpeedSelect && manualSpeedSelect.value) baseMultiplier = parseFloat(manualSpeedSelect.value);
     }
   }
 
@@ -87,13 +84,16 @@ function simulateFuelBurn() {
     autoDynDisplay.style.borderColor = 'var(--green)';
     setTimeout(() => { if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
-  const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
-  if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(3)}%`;
-  const autoBurnInfo = document.getElementById('fuelBurnInfo');
-  if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(3)}% APRM)`;
-}
 
-function updateManualBurnRate() { if (fuelBurnEnabled) simulateFuelBurn(); }
+  // ✅ RTP vs APRM Label for Burn Info
+  const isU2 = (typeof currentLiveUnit !== 'undefined' && currentLiveUnit === 'Unit2');
+  const powerLabel = isU2 ? 'RTP' : 'APRM';
+
+  const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
+  if (manualBurnInfo) manualBurnInfo.textContent = `-${burnRatePerHour.toFixed(2)}%/hr @ ${currentAPRM.toFixed(3)}% ${powerLabel}`;
+  const autoBurnInfo = document.getElementById('fuelBurnInfo');
+  if (autoBurnInfo) autoBurnInfo.textContent = `Burn rate: -${burnRatePerHour.toFixed(2)}% / hr (at ${currentAPRM.toFixed(3)}% ${powerLabel})`;
+}
 
 function resolveFuelBurnMultiplier(apiValue) {
   if (apiValue == null || apiValue === undefined) return 0.795;
@@ -158,12 +158,9 @@ function recordAndAnalyzeBehavior(data) {
 // ══════════════════════════════════════════════
 // LIVE SERVER SYNC & API
 // ══════════════════════════════════════════════
-
-// ✅ Function to render the dropdown based on filters
 function renderServerList(serversToRender) {
   const select = document.getElementById('serverSelect');
   select.innerHTML = '<option value="">-- Select a Server --</option>';
-  
   serversToRender.forEach(s => {
     const opt = document.createElement('option');
     opt.value = s.jobId;
@@ -172,52 +169,34 @@ function renderServerList(serversToRender) {
     const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
     const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
     const isPriv = s.isPrivate ? '🔒' : '🌍';
-    
-    // ✅ UPDATED: Shows the FULL Job ID now
     const label = `${isPriv} Job: ${s.jobId} | Rods: ${rodTxt}% | APRM: ${aprmTxt}%`;
     opt.textContent = label;
     select.appendChild(opt);
   });
-  
   const status = document.getElementById('serverStatus');
-  if (status) { 
-    status.textContent = `✅ Showing ${serversToRender.length} servers`; 
-    status.style.color = 'var(--green)'; 
-  }
+  if (status) { status.textContent = `✅ Showing ${serversToRender.length} servers`; status.style.color = 'var(--green)'; }
 }
 
-// ✅ Function to filter the list based on search and checkbox
 function filterServerList() {
   const searchText = document.getElementById('serverSearch').value.toLowerCase();
   const hidePrivate = document.getElementById('hidePrivateCheck').checked;
-  
   const filtered = allFetchedServers.filter(s => {
-    // 1. Filter by Private status
     if (hidePrivate && s.isPrivate) return false;
-    
-    // 2. Filter by Search Text (JobID or Rods)
     if (searchText) {
       const jobId = s.jobId.toLowerCase();
       const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
       const rods = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '';
       const aprm = (u1.APRM != null) ? u1.APRM.toFixed(1) : '';
-      
-      // Check if search text matches JobID, Rods, or APRM
-      if (!jobId.includes(searchText) && !rods.includes(searchText) && !aprm.includes(searchText)) {
-        return false;
-      }
+      if (!jobId.includes(searchText) && !rods.includes(searchText) && !aprm.includes(searchText)) return false;
     }
     return true;
   });
-  
   renderServerList(filtered);
 }
 
 async function fetchLiveServers() {
   const btn = document.getElementById('fetchServersBtn');
   const status = document.getElementById('serverStatus');
-
-  // ✅ RATE LIMIT PROTECTION
   const now = Date.now();
   if (now - lastFetchTime < FETCH_COOLDOWN_MS) {
     const waitSec = ((FETCH_COOLDOWN_MS - (now - lastFetchTime)) / 1000).toFixed(1);
@@ -225,38 +204,27 @@ async function fetchLiveServers() {
     return;
   }
   lastFetchTime = now;
-
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
   if (status) { status.textContent = 'Fetching server list...'; status.style.color = 'var(--muted)'; }
-
   try {
     const response = await fetch(LIVE_API_URL);
     if (response.status === 429) throw new Error('Rate limited. Wait a minute.');
-    
     const json = await response.json();
     if (!json.success || !json.data || !json.data.servers) throw new Error('Invalid API response');
-
     const allServers = json.data.servers;
     const currentTime = Date.now();
-
-    // ✅ STRICT ACTIVE FILTER: Heartbeat < 2 minutes
     allFetchedServers = allServers.filter(s => {
       if (!s || !s.state) return false;
       if (!s.lastHeartbeat) return false;
       const lastBeat = new Date(s.lastHeartbeat).getTime();
       return (currentTime - lastBeat) < 120000; 
     });
-
-    // Sort newest-first
     allFetchedServers.sort((a, b) => {
       const ta = a.lastHeartbeat ? new Date(a.lastHeartbeat).getTime() : 0;
       const tb = b.lastHeartbeat ? new Date(b.lastHeartbeat).getTime() : 0;
       return tb - ta;
     });
-
-    // ✅ Initial render (applies current search/checkbox filters)
     filterServerList();
-
   } catch (error) {
     console.error('Fetch error:', error);
     if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
@@ -290,7 +258,14 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (apiBurnValue != null && apiBurnValue !== undefined) updateFuelBurnMultiplier(apiBurnValue);
     else fuelBurnMultiplier = 0.795;
 
+    // ✅ RTP / APRM OFFSET LOGIC
     const aprmNow = data.APRM;
+    const rtpNow  = data.RTP; // Only present for Unit 2
+    
+    // True power = RTP for U2 (the offset knob makes the APRM gauge unreliable),
+    // APRM for U1 (no offset device exists there).
+    const truePower = (unit === 'Unit2' && rtpNow != null) ? rtpNow : aprmNow;
+
     const currentRod = data['Avg. Rod'];
     const currentRecirc1 = data.Recirc1;
     const currentRecirc2 = data.Recirc2;
@@ -299,10 +274,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (prevRecirc1 !== null && currentRecirc1 !== null && Math.abs(currentRecirc1 - prevRecirc1) > 0.5) touched = true;
     if (prevRecirc2 !== null && currentRecirc2 !== null && Math.abs(currentRecirc2 - prevRecirc2) > 0.5) touched = true;
     isReactorTouched = touched;
+    
+    // Track the GAUGE (APRM) for behavior analysis, but use truePower for physics
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     if (!touched && previousAPRM !== null && aprmNow !== null) purePhysicsAPRMRate = (aprmNow - previousAPRM) / 5;
     previousAPRM = aprmNow; prevRod = currentRod; prevRecirc1 = currentRecirc1; prevRecirc2 = currentRecirc2;
 
+    // Card shows the raw gauge the player sees on screen:
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
@@ -314,7 +292,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    if (!lockedFields.aprm && data.APRM !== null) document.getElementById('aprm').value = data.APRM;
+    // ✅ The hidden input that feeds simulateFuelBurn() AND calculateSnapshot()
+    //    now receives the TRUE thermal power for U2:
+    if (!lockedFields.aprm && truePower !== null) document.getElementById('aprm').value = truePower;
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
@@ -334,6 +314,29 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
     if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+
+    // ✅ Calibration warning (U2 only)
+    const calib = document.getElementById('calibWarning');
+    if (calib) {
+      if (unit === 'Unit2' && rtpNow != null && aprmNow != null) {
+        const diff = Math.abs(aprmNow - rtpNow);
+        if (diff > 1.5) {
+          calib.style.display = 'block';
+          calib.style.background = 'rgba(240,180,41,0.15)';
+          calib.style.color = 'var(--yellow)';
+          calib.style.borderColor = 'var(--yellow)';
+          calib.innerHTML = `⚠️ APRM gauge is <b>${diff.toFixed(2)}%</b> off from RTP.<br>Turn the <b>Adj. APRM Offset</b> knob to match RTP — using RTP (${rtpNow.toFixed(3)}%) for burn & physics.`;
+        } else {
+          calib.style.display = 'block';
+          calib.style.background = 'rgba(62,207,142,0.12)';
+          calib.style.color = 'var(--green)';
+          calib.style.borderColor = 'var(--green)';
+          calib.innerHTML = `✅ APRM calibrated to RTP (Δ ${diff.toFixed(2)}%). Using RTP (${rtpNow.toFixed(3)}%) for burn & physics.`;
+        }
+      } else {
+        calib.style.display = 'none';
+      }
+    }
 
     const missingFields = [];
     if (data.APRM === null) missingFields.push('APRM');
