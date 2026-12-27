@@ -7,70 +7,58 @@ function switchInputMode(mode) {
   const btnManual = document.getElementById('btnManual');
   const btnAuto = document.getElementById('btnAuto');
 
-  // Manual Burn Controls
   const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
-  const manualBurnSpeed = document.getElementById('manualBurnSpeed'); // ✅ NEW
-
-  // Auto Burn Controls
+  const manualBurnSpeed = document.getElementById('manualBurnSpeed');
+  
   const autoBurnBtn = document.getElementById('fuelBurnBtn');
   const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
   const autoBurnInfo = document.getElementById('fuelBurnInfo');
-  const autoBurnSpeed = document.getElementById('autoBurnSpeed'); // ✅ NEW
+  const autoBurnSpeed = document.getElementById('autoBurnSpeed');
 
   if (mode === 'manual') {
-    // Show Manual Section
     manualSection.style.display = 'block';
     autoSection.style.display = 'none';
-    
-    // Update Tab Buttons
     btnManual.style.background = 'var(--accent)';
     btnManual.style.color = 'white';
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     
-    // ✅ Show Manual Burn Controls
     if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
     if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
     if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
-    if (manualBurnSpeed) manualBurnSpeed.style.display = 'inline-block'; 
+    if (manualBurnSpeed) manualBurnSpeed.style.display = 'inline-block';
     
-    // ✅ Hide Auto Burn Controls
     if (autoBurnBtn) autoBurnBtn.style.display = 'none';
     if (autoDynDisplay) autoDynDisplay.style.display = 'none';
     if (autoBurnInfo) autoBurnInfo.style.display = 'none';
-    if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; 
+    if (autoBurnSpeed) autoBurnSpeed.style.display = 'none';
     
     stopLiveUpdates();
   } else {
-    // Show Auto Section
     manualSection.style.display = 'none';
     autoSection.style.display = 'block';
-    
-    // Update Tab Buttons
     btnAuto.style.background = 'var(--accent)';
     btnAuto.style.color = 'white';
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
     
-    // ✅ Hide Manual Burn Controls
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
     if (manualBurnInfo) manualBurnInfo.style.display = 'none';
-    if (manualBurnSpeed) manualBurnSpeed.style.display = 'none'; 
+    if (manualBurnSpeed) manualBurnSpeed.style.display = 'none';
     
-    // Auto controls only visible when fuel is locked
     if (lockedFields.fuel) {
       if (autoBurnBtn) autoBurnBtn.style.display = 'inline-block';
       if (autoDynDisplay) autoDynDisplay.style.display = 'inline-block';
       if (autoBurnInfo) autoBurnInfo.style.display = 'inline-block';
-      if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block'; // ✅ Show Auto Speed
+      if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block';
     } else {
       if (autoBurnBtn) autoBurnBtn.style.display = 'none';
       if (autoDynDisplay) autoDynDisplay.style.display = 'none';
       if (autoBurnInfo) autoBurnInfo.style.display = 'none';
-      if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; // ✅ Hide Auto Speed
+      if (autoBurnSpeed) autoBurnSpeed.style.display = 'none';
     }
   }
 }
@@ -100,21 +88,20 @@ function toggleFieldLock(field) {
     const burnBtn = document.getElementById('fuelBurnBtn');
     const dynDisplay = document.getElementById('dynamicFuelDisplay');
     const burnInfo = document.getElementById('fuelBurnInfo');
-    const autoBurnSpeed = document.getElementById('autoBurnSpeed'); // ✅ Ensure this is here
+    const autoBurnSpeed = document.getElementById('autoBurnSpeed');
     
     if (burnBtn && dynDisplay && burnInfo) {
       if (lockedFields.fuel) {
         burnBtn.style.display = 'inline-block';
         dynDisplay.style.display = 'inline-block';
         burnInfo.style.display = 'inline-block';
-        if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block'; // ✅ Show it when locked
-        
+        if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block';
         if (fuelBurnEnabled) toggleFuelBurn();
       } else {
         burnBtn.style.display = 'none';
         dynDisplay.style.display = 'none';
         burnInfo.style.display = 'none';
-        if (autoBurnSpeed) autoBurnSpeed.style.display = 'none'; // ✅ Hide it when unlocked
+        if (autoBurnSpeed) autoBurnSpeed.style.display = 'none';
       }
     }
   }
@@ -175,83 +162,33 @@ function toggleTypeDetection() {
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
-  
-  const btns = [
-    document.getElementById('manualFuelBurnBtn'),
-    document.getElementById('fuelBurnBtn')
-  ];
-  
+  const btns = [document.getElementById('manualFuelBurnBtn'), document.getElementById('fuelBurnBtn')];
   btns.forEach(btn => {
     if (!btn) return;
     if (fuelBurnEnabled) {
       btn.textContent = '🔥 Fuel Auto-Burn: ON';
-      btn.style.background = 'var(--orange)';
-      btn.style.color = 'white';
-      btn.style.borderColor = 'var(--orange)';
+      btn.style.background = 'var(--orange)'; btn.style.color = 'white'; btn.style.borderColor = 'var(--orange)';
     } else {
       btn.textContent = '🔥 Fuel Auto-Burn: OFF';
-      btn.style.background = 'var(--panel-2)';
-      btn.style.color = 'var(--text)';
-      btn.style.borderColor = 'var(--border)';
+      btn.style.background = 'var(--panel-2)'; btn.style.color = 'var(--text)'; btn.style.borderColor = 'var(--border)';
     }
   });
-
-  if (fuelBurnEnabled) startFuelBurnSimulation();
-  else stopFuelBurnSimulation();
+  if (fuelBurnEnabled) startFuelBurnSimulation(); else stopFuelBurnSimulation();
 }
 
 function onReactorTypeChange() {
-  const typeSelect = document.getElementById('reactorType');
-  const type = typeSelect.value;
+  const type = document.getElementById('reactorType').value;
   const natEl = document.getElementById('natCircOut');
   const recircWarn = document.getElementById('rmkRecircWarning');
   const pressureField = document.getElementById('pressureField');
 
-  // ✅ 1. Apply Unique Defaults based on Reactor Type
-  const selectedOption = typeSelect.options[typeSelect.selectedIndex];
-  if (selectedOption && selectedOption.getAttribute('data-defaults')) {
-    try {
-      const defaults = JSON.parse(selectedOption.getAttribute('data-defaults'));
-      
-      // Only update if the user hasn't manually locked/changed them significantly, 
-      // or just force update to show the "Recommended" state.
-      document.getElementById('aprm').value = defaults.aprm;
-      document.getElementById('recirc').value = defaults.recirc;
-      document.getElementById('temp').value = defaults.temp;
-      document.getElementById('rods').value = defaults.rods;
-      document.getElementById('fuel').value = defaults.fuel;
-      document.getElementById('xenon').value = defaults.xenon;
-      document.getElementById('pressure').value = defaults.pressure;
-      
-      // Update previews immediately
-      updatePreviews();
-    } catch (e) {
-      console.error("Error parsing defaults:", e);
-    }
-  }
+  if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
+  else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
+  else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
+  else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
 
-  // ✅ 2. Update UI Text & Warnings
-  if (type === 'Stable') {
-    natEl.textContent = "Natural Circulation: Minimal (Highly Dampened)";
-    recircWarn.style.display = 'none';
-  } else if (type === 'Classic') {
-    natEl.textContent = "Natural Circulation: Moderate (Standard BWR)";
-    recircWarn.style.display = 'none';
-  } else if (type === 'Self-Circulating') {
-    natEl.textContent = "Natural Circulation: High (Prone to Oscillation)";
-    recircWarn.style.display = 'none';
-  } else if (type === 'RBMK') {
-    natEl.textContent = "Natural Circulation: Variable (INVERSE MCP LOGIC)";
-    recircWarn.style.display = 'block';
-    recircWarn.innerHTML = "⚠️ RBMK INVERSE: Increasing Recirculation (MCP) drives power DOWN. Keep Rods away from 60-80% zone!";
-  }
-
+  recircWarn.style.display = (type === 'RBMK') ? 'block' : 'none';
   if (pressureField) pressureField.style.display = (type === 'Classic') ? 'none' : 'block';
-  
-  // Recalculate snapshot with new defaults
-  if (document.getElementById('snapshotPanel').classList.contains('visible')) {
-      calculateSnapshot();
-  }
 }
 
 function toggleSimMode() {
@@ -264,7 +201,7 @@ function toggleInfiniteMode() {
   const minsInput = document.getElementById('minutes');
   if (minsInput) {
     minsInput.disabled = !!inf;
-    if (inf) minsInput.value = '∞';
+    if (inf) minsInput.value = '';
     else minsInput.value = '30';
   }
 }
@@ -293,7 +230,6 @@ function updateRealTimePreview() {
 
 function updatePreviews() {
   if (fuelBurnEnabled) return;
-  
   const aprm = getVal('aprm');
   const recirc = getVal('recirc');
   const temp = getVal('temp');
@@ -329,7 +265,7 @@ function updatePreviews() {
 document.getElementById('minutes').addEventListener('input', updateRealTimePreview);
 
 function clearInputs() {
-  ['aprm', 'recirc', 'temp', 'rods', 'fuel', 'xenon', 'pressure'].forEach(id => {
+  ['aprm', 'recirc', 'temp', 'rods', 'fuel', 'xenon', 'pressure', 'iodine'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -355,13 +291,7 @@ function resetAll() {
 
   document.getElementById('reactorType').value = 'Classic';
   onReactorTypeChange();
-  document.getElementById('aprm').value = '80';
-  document.getElementById('recirc').value = '50';
-  document.getElementById('temp').value = '280';
-  document.getElementById('rods').value = '60';
-  document.getElementById('fuel').value = '54.21';
-  document.getElementById('xenon').value = '44.4';
-  document.getElementById('pressure').value = '7100';
+  document.getElementById('minutes').value = '30';
   const inf = document.getElementById('infiniteMode');
   if (inf) { inf.checked = false; toggleInfiniteMode(); }
 
@@ -434,7 +364,6 @@ function calculateSnapshot() {
   const xenonPct = getVal('xenon');
   const pressure = getVal('pressure') || 7100;
 
-  // ✅ UPDATED: APRM max limit increased to 150
   const errs = [
     validateRange(aprm, 0, 150, 'APRM'),
     validateRange(recirc, 0, 100, 'Recirculation'),
@@ -485,23 +414,10 @@ function calculateSnapshot() {
     warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'RBMK') {
-    warnEl.textContent = "🚨 DANGER: Positive void coefficient. MCP (Recirculation) is INVERSE (Higher flow = LOWER power). Pressure drops INCREASE power.";
+    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
     warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);padding:12px;border-radius:6px;font-weight:bold;';
     rmkChecklist.style.display = 'block';
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
-    
-    // ✅ UPDATED V2.2 CHECKLIST
-    rmkChecklist.innerHTML = `
-      <h4 style="color: var(--accent); margin-bottom: 6px;">RBMK Specific Rules (V2.2):</h4>
-      <ul style="margin-left: 18px; color: var(--muted); line-height: 1.6;">
-        <li>1. <b>Voiding Fraction:</b> Typically 0-20%. >20% is safe ONLY if Drum Level > 1.5m.</li>
-        <li>2. <b>Overheating:</b> Alarm at 60%. <b>AZ-3 trips at 55%</b> (drops power to 20% APRM).</li>
-        <li>3. <b>Drum Level:</b> Keep > 1.0m (or 1.5m if Demand > 1000MW). High level (>1.0m) drops Steam Quality & power.</li>
-        <li>4. <b>MCP (Recirculation):</b> INVERSE direction. Higher MCP flow = LOWER power. Startup: U1=60%, U2=69%.</li>
-        <li>5. <b>Pressure:</b> Keep at 7.1 MPa (7100 kPa). Fluctuations cause major power disruptions.</li>
-        <li>6. <b>Rod Control:</b> Auto-control NOT recommended (pulls in banks, messes up LPRM/Temp balance).</li>
-      </ul>
-    `;
   }
 
   document.getElementById('factorTable').innerHTML = `
@@ -549,7 +465,7 @@ function calculateSnapshot() {
   document.getElementById('snapshotImprovements').innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
   document.getElementById('snapshotPanel').classList.add('visible');
 
-  if (!isLiveRefresh) document.getElementById('snapshotPanel').scrollIntoView({ behavior: 'smooth' });
+  // ✅ REMOVED: Auto-scroll to snapshot panel
 }
 
 function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type) {
@@ -557,22 +473,12 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   let html = `<div class="improvement"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
-  // ✅ TYPE-SPECIFIC CRITICALITY ADVICE
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
-    
-    if (type === 'RBMK') {
-      html += `<li><b>RBMK Trim:</b> Lower Recirculation slightly to INCREASE reactivity (Inverse Effect).</li>`;
-      html += `<li><b>Pressure:</b> Ensure pressure is exactly 7100 kPa. Drops below 7000 kPa will spike power.</li>`;
-    } else if (type === 'Self-Circulating') {
-      html += `<li><b>Warning:</b> Self-Circulating is unstable at criticality. Avoid large recirculation changes.</li>`;
-      html += `<li><b>Trim:</b> Adjust Recirculation ${recirc.toFixed(0)}% → 100% for small reactivity gain.</li>`;
-    } else {
-      // Stable / Classic
-      if (recirc < 100) {
-        const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
-        html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sensPerPct*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
-      }
+    if (recirc > 0 && type === 'RBMK') html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
+    else if (recirc < 100 && type !== 'RBMK') {
+      const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
+      html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sensPerPct*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
     }
     html += `</ul></div>`;
     return html;
@@ -581,41 +487,22 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   html += sf < 1 ? `<div style="margin-top:6px;">Reactor is SUBCRITICAL. To raise reactivity:</div>` : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
   html += `<ul>`;
   
-  // ✅ 1. RECIRCULATION LOGIC (INVERSE FOR RBMK)
-  if (type === 'RBMK') {
-    if (sf < 1.0) {
-      html += `<li><b>1. Recirculation (MCP):</b> LOWER recirculation from ${recirc.toFixed(0)}% to INCREASE power. (Inverse Effect: +${((recirc/100)*1.5*100).toFixed(2)}% potential gain)</li>`;
-    } else {
-      html += `<li><b>1. Recirculation (MCP):</b> RAISE recirculation to DECREASE power. (Inverse Effect)</li>`;
-    }
-  } else if (type === 'Self-Circulating') {
-    const sensPerPct = (calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100) * 1.5; // 1.5x sensitivity
-    if (sf < 1.0 && recirc < 100) html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> (High Sensitivity!)</li>`;
-  } else {
-    // Classic / Stable
+  if (recirc > 0 && type === 'RBMK') html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
+  else if (recirc < 100 && type !== 'RBMK') {
     const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
-    if (recirc < 100) html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
+    html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
   }
 
-  // ✅ 2. ROD LOGIC (RBMK PENALTY ZONE)
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
-    html += `<li><b>2. Control rods (RBMK):</b> ⚠️ You are in the Graphite Displacer Zone (60-80%). Pulling rods further will initially DROP power. Push rods BELOW 60% or ABOVE 80%.</li>`;
-  } else {
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
+  else {
     const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
     if (sf < 1.0 && rods < 100) html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
   }
 
-  // ✅ 3. PRESSURE LOGIC (RBMK INVERSE)
-  if (type === 'RBMK') {
-     html += `<li><b>3. Pressure:</b> Keep at 7100 kPa. If Subcritical, LOWERING pressure will INCREASE reactivity.</li>`;
-  }
-
-  // ✅ 4. XENON
   if (xenon01 > 0 && sf < 1.0) {
     const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
-    html += `<li><b>${type === 'RBMK' ? '4' : '3'}. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
+    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
   }
-  
   html += `</ul></div>`;
   return html;
 }
@@ -854,8 +741,6 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     const currentGameMin = simStep / 60;
 
     document.getElementById('liveClock').textContent = simInfMode ? `${currentGameMin.toFixed(1)} game-min (∞ running)` : `${currentGameMin.toFixed(1)} / ${totalGameMins.toFixed(1)} game-min`;
-    
-    // ✅ UPDATED: 3 decimal places for APRM
     document.getElementById('liveAPRM').textContent = (currentPower * 100).toFixed(3) + '%';
     document.getElementById('livePeriod').textContent = isFinite(period) ? period.toFixed(1) + 's' : '∞';
 
@@ -967,8 +852,6 @@ function renderStaticResults(history, snap, minutes, handsOff) {
       const rate = isFinite(per) && per !== 0 ? (h.power * 100) / per : 0;
       const rateStr = isFinite(rate) ? ((rate > 0 ? '+' : '') + rate.toFixed(2) + '%/s') : '0.00%/s';
       const rateClr = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-      
-      // ✅ UPDATED: 3 decimal places for Power/APRM in log
       html += `<tr><td>${(h.t/60).toFixed(1)}m</td><td>${(h.power*100).toFixed(3)}%</td><td>${(h.iodine*100).toFixed(1)}%</td><td>${(h.xenon*100).toFixed(1)}%</td><td style="color:${rateClr};">${rateStr}</td><td style="color:${sf >= 1 ? 'var(--red)' : 'var(--yellow)'};font-weight:600;">${(sf*100).toFixed(1)}%</td></tr>`;
     }
   }
@@ -1093,36 +976,4 @@ function renderDuration(history, sfAt, snap) {
   }
   html += `</div></div>`;
   return html;
-}
-
-// ✅ NEW: V2.2 AZ Protection Risk Calculator
-function updateAZProtectionStatus(type, aprm, pressure) {
-  const box = document.getElementById('azProtectionBox');
-  const list = document.getElementById('azStatusList');
-  
-  if (type !== 'RBMK') {
-    box.style.display = 'none';
-    return;
-  }
-  
-  box.style.display = 'block';
-  let risks = [];
-  
-  // AZ-5 (Scram) Thresholds
-  if (aprm >= 125) risks.push(`<span style="color:var(--red);font-weight:bold;">🔴 CRITICAL: AZ-5 SCRAM TRIGGERED (APRM ≥ 125%)</span>`);
-  else if (aprm > 110) risks.push(`<span style="color:var(--orange);font-weight:bold;">🟠 HIGH RISK: AZ-1 Trip (> 110% APRM)</span>`);
-  
-  // Pressure Thresholds (Converted MPa to kPa)
-  if (pressure >= 10000) risks.push(`<span style="color:var(--red);font-weight:bold;">🔴 CRITICAL: AZ-5 SCRAM TRIGGERED (Pressure ≥ 10 MPa)</span>`);
-  else if (pressure > 8500) risks.push(`<span style="color:var(--orange);font-weight:bold;">🟠 HIGH RISK: AZ-2 Trip (> 8.5 MPa)</span>`);
-  
-  // Safe Operating Range
-  if (risks.length === 0) {
-    list.innerHTML = `<span style="color:var(--green);">✅ All parameters within safe operating limits.</span><br>
-      <span style="font-size:0.75rem;color:var(--muted);">AZ-1: >110% APRM | AZ-2: >8.5 MPa | AZ-5: >125% APRM or >10 MPa</span>`;
-    box.style.borderLeftColor = 'var(--green)';
-  } else {
-    list.innerHTML = risks.join('<br>');
-    box.style.borderLeftColor = aprm >= 125 || pressure >= 10000 ? 'var(--red)' : 'var(--orange)';
-  }
 }
