@@ -472,6 +472,7 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   const calib = MODE_CONSTANTS[type] || 1.406;
   let html = `<div class="improvement" style="word-break: break-word; overflow: visible;"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
+
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
     if (recirc > 0 && type === 'RBMK') html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
@@ -485,7 +486,7 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
 
   html += sf < 1 ? `<div style="margin-top:6px;">Reactor is SUBCRITICAL. To raise reactivity:</div>` : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
   html += `<ul>`;
-  
+
   if (recirc > 0 && type === 'RBMK') html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
   else if (recirc < 100 && type !== 'RBMK') {
     const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
@@ -495,12 +496,12 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   if (type === 'RBMK' && rods >= 60 && rods <= 80) html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
   else {
     const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-    if (sf < 1.0 && rods < 100) html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
+    if (sf < 1.0 && rods < 100) html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>+${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
   }
 
   if (xenon01 > 0 && sf < 1.0) {
     const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
-    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>${(gainFull*100).toFixed(2)}%</b></li>`;
+    html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>+${(gainFull*100).toFixed(2)}%</b></li>`;
   }
   html += `</ul></div>`;
   return html;
