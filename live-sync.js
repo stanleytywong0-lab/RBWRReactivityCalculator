@@ -45,7 +45,6 @@ function simulateFuelBurn() {
     if (isNaN(simulatedFuelValue) || simulatedFuelValue <= 0) return;
   }
 
-  // ✅ SMART SPEED DETECTION: Check which input mode is active
   const manualSection = document.getElementById('manualInputSection');
   const isManualMode = manualSection && manualSection.style.display !== 'none';
 
@@ -85,7 +84,6 @@ function simulateFuelBurn() {
     setTimeout(() => { if(autoDynDisplay) autoDynDisplay.style.borderColor = 'var(--accent)'; }, 200);
   }
 
-  // ✅ RTP vs APRM Label for Burn Info
   const isU2 = (typeof currentLiveUnit !== 'undefined' && currentLiveUnit === 'Unit2');
   const powerLabel = isU2 ? 'RTP' : 'APRM';
 
@@ -156,41 +154,96 @@ function recordAndAnalyzeBehavior(data) {
 }
 
 // ══════════════════════════════════════════════
-// LIVE SERVER SYNC & API
+// MODAL CONTROLS
+// ══════════════════════════════════════════════
+function openServerModal() {
+  document.getElementById('serverModal').style.display = 'flex';
+  document.getElementById('modalServerSearch').value = '';
+  filterServerList();
+}
+
+function closeServerModal() {
+  document.getElementById('serverModal').style.display = 'none';
+}
+
+function selectServerFromModal(jobId) {
+  document.getElementById('selectedServerDisplay').textContent = jobId;
+  currentLiveJobId = jobId;
+  const unit = document.querySelector('input[name="liveUnit"]:checked').value;
+  currentLiveUnit = unit;
+  closeServerModal();
+  loadServerState(jobId, unit);
+}
+
+// ══════════════════════════════════════════════
+// SERVER LIST RENDERING & FILTERING
 // ══════════════════════════════════════════════
 function renderServerList(serversToRender) {
-  const select = document.getElementById('serverSelect');
-  select.innerHTML = '<option value="">-- Select a Server --</option>';
+  const grid = document.getElementById('serverGrid');
+  grid.innerHTML = ''; 
+
+  if (serversToRender.length === 0) {
+    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--muted); padding: 40px; font-size: 1.1rem;">No servers found matching your criteria.</div>';
+    return;
+  }
+
   serversToRender.forEach(s => {
-    const opt = document.createElement('option');
-    opt.value = s.jobId;
+    const card = document.createElement('div');
+    card.className = 'server-card';
+    card.onclick = () => selectServerFromModal(s.jobId);
+
     const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
-    const players = (s.playerCount != null && s.playerCount > 0) ? s.playerCount : '—';
-    const aprmTxt = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
-    const rodTxt  = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
+    const u2 = s.state && s.state.Unit2 ? s.state.Unit2 : {};
+
+    const u1Aprm = (u1.APRM != null) ? u1.APRM.toFixed(1) : '—';
+    const u1Rods = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '—';
+    const u2Aprm = (u2.APRM != null) ? u2.APRM.toFixed(1) : '—';
+    const u2Rods = (u2['Avg. Rod'] != null) ? u2['Avg. Rod'].toFixed(1) : '—';
+
     const isPriv = s.isPrivate ? '🔒' : '🌍';
-    const label = `${isPriv} Job: ${s.jobId} | Rods: ${rodTxt}% | APRM: ${aprmTxt}%`;
-    opt.textContent = label;
-    select.appendChild(opt);
+
+    card.innerHTML = `
+      <div class="server-card-header">
+        <span>${isPriv} Job ID</span>
+        <span style="color: var(--text);">${s.jobId.substring(0, 8)}...</span>
+      </div>
+      <div class="server-card-body">
+        <div class="server-unit">
+          <div class="server-unit-title">UNIT 1</div>
+          <div class="server-unit-stats">APRM: ${u1Aprm}%<br>Rods: ${u1Rods}%</div>
+        </div>
+        <div class="server-unit">
+          <div class="server-unit-title">UNIT 2</div>
+          <div class="server-unit-stats">APRM: ${u2Aprm}%<br>Rods: ${u2Rods}%</div>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
   });
-  const status = document.getElementById('serverStatus');
-  if (status) { status.textContent = `✅ Showing ${serversToRender.length} servers`; status.style.color = 'var(--green)'; }
 }
 
 function filterServerList() {
-  const searchText = document.getElementById('serverSearch').value.toLowerCase();
-  const hidePrivate = document.getElementById('hidePrivateCheck').checked;
+  const searchText = document.getElementById('modalServerSearch').value.toLowerCase();
+  const hidePrivate = document.getElementById('modalHidePrivate').checked;
+
   const filtered = allFetchedServers.filter(s => {
     if (hidePrivate && s.isPrivate) return false;
     if (searchText) {
       const jobId = s.jobId.toLowerCase();
       const u1 = s.state && s.state.Unit1 ? s.state.Unit1 : {};
-      const rods = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '';
-      const aprm = (u1.APRM != null) ? u1.APRM.toFixed(1) : '';
-      if (!jobId.includes(searchText) && !rods.includes(searchText) && !aprm.includes(searchText)) return false;
+      const u2 = s.state && s.state.Unit2 ? s.state.Unit2 : {};
+
+      const u1Rods = (u1['Avg. Rod'] != null) ? u1['Avg. Rod'].toFixed(1) : '';
+      const u1Aprm = (u1.APRM != null) ? u1.APRM.toFixed(1) : '';
+      const u2Rods = (u2['Avg. Rod'] != null) ? u2['Avg. Rod'].toFixed(1) : '';
+      const u2Aprm = (u2.APRM != null) ? u2.APRM.toFixed(1) : '';
+
+      const searchableText = `${jobId} ${u1Rods} ${u1Aprm} ${u2Rods} ${u2Aprm}`;
+      if (!searchableText.includes(searchText)) return false;
     }
     return true;
   });
+
   renderServerList(filtered);
 }
 
@@ -225,21 +278,21 @@ async function fetchLiveServers() {
       return tb - ta;
     });
     filterServerList();
+    if (status) { status.textContent = `✅ Loaded ${allFetchedServers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Fetch error:', error);
     if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh Server List'; }
+    if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh List'; }
   }
 }
 
 function loadSelectedServer() {
-  const jobId = document.getElementById('serverSelect').value;
-  if (!jobId) { alert('Please select a server first.'); return; }
-  const unit = document.querySelector('input[name="liveUnit"]:checked').value;
-  currentLiveJobId = jobId;
-  currentLiveUnit = unit;
-  loadServerState(jobId, unit);
+  if (!currentLiveJobId) { 
+    alert('Please select a server from the Browser first.'); 
+    return; 
+  }
+  loadServerState(currentLiveJobId, currentLiveUnit);
 }
 
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
@@ -258,12 +311,8 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (apiBurnValue != null && apiBurnValue !== undefined) updateFuelBurnMultiplier(apiBurnValue);
     else fuelBurnMultiplier = 0.795;
 
-    // ✅ RTP / APRM OFFSET LOGIC
     const aprmNow = data.APRM;
-    const rtpNow  = data.RTP; // Only present for Unit 2
-    
-    // True power = RTP for U2 (the offset knob makes the APRM gauge unreliable),
-    // APRM for U1 (no offset device exists there).
+    const rtpNow  = data.RTP;
     const truePower = (unit === 'Unit2' && rtpNow != null) ? rtpNow : aprmNow;
 
     const currentRod = data['Avg. Rod'];
@@ -274,13 +323,10 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (prevRecirc1 !== null && currentRecirc1 !== null && Math.abs(currentRecirc1 - prevRecirc1) > 0.5) touched = true;
     if (prevRecirc2 !== null && currentRecirc2 !== null && Math.abs(currentRecirc2 - prevRecirc2) > 0.5) touched = true;
     isReactorTouched = touched;
-    
-    // Track the GAUGE (APRM) for behavior analysis, but use truePower for physics
     const aprmDelta = previousAPRM !== null ? (aprmNow - previousAPRM) / 5 : null;
     if (!touched && previousAPRM !== null && aprmNow !== null) purePhysicsAPRMRate = (aprmNow - previousAPRM) / 5;
     previousAPRM = aprmNow; prevRod = currentRod; prevRecirc1 = currentRecirc1; prevRecirc2 = currentRecirc2;
 
-    // Card shows the raw gauge the player sees on screen:
     document.getElementById('cardAPRM').textContent = aprmNow !== null ? aprmNow.toFixed(3) + '%' : '—';
     const rateEl = document.getElementById('cardAPRMRate');
     if (aprmDelta !== null) {
@@ -292,8 +338,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     document.getElementById('cardPressure').textContent = data.Pressure !== null ? data.Pressure.toFixed(1) + ' kPa' : '—';
     document.getElementById('cardFuel').textContent = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel.toFixed(2) + '%' : '—';
 
-    // ✅ The hidden input that feeds simulateFuelBurn() AND calculateSnapshot()
-    //    now receives the TRUE thermal power for U2:
     if (!lockedFields.aprm && truePower !== null) document.getElementById('aprm').value = truePower;
     if (!lockedFields.xenon && data.Xenon !== null) document.getElementById('xenon').value = (data.Xenon * 100).toFixed(2);
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
@@ -315,7 +359,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
     if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
 
-    // ✅ Calibration warning (U2 only)
     const calib = document.getElementById('calibWarning');
     if (calib) {
       if (unit === 'Unit2' && rtpNow != null && aprmNow != null) {
@@ -403,6 +446,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     else if (staticTransientActive) { reRunStaticTransient(); }
 
     lastUpdatedAt = Date.now();
+    document.getElementById('selectedServerDisplay').textContent = jobId;
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
   } catch (error) {
     console.error('Load error:', error);
