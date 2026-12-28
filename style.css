@@ -266,3 +266,24 @@ footer a { color: var(--accent); text-decoration: none; transition: color 0.2s; 
 footer a:hover { color: var(--text-main); text-decoration: underline; }
 
 .error-msg { color: var(--danger); background: rgba(239, 68, 68, 0.1); padding: 12px; border-radius: 6px; margin: 15px 0; display: none; border: 1px solid var(--danger); }
+
+/* ═══ FIX: Prevent Improvement Methods from clipping ═══ */
+#snapshotImprovements, 
+.sub-section {
+  overflow: visible !important;
+  white-space: normal !important;
+  height: auto !important;
+}
+
+.improvement {
+  overflow: visible !important;
+  word-wrap: break-word;
+  word-break: break-word;
+}
+
+.improvement div, 
+.improvement ul, 
+.improvement li {
+  white-space: normal !important;
+  overflow: visible !important;
+}
