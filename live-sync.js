@@ -205,7 +205,8 @@ function renderServerList(serversToRender) {
     card.innerHTML = `
       <div class="server-card-header">
         <span>${isPriv} Job ID</span>
-        <span style="color: var(--text);">${s.jobId.substring(0, 8)}...</span>
+        <!-- ✅ UPDATED: Shows full Job ID and wraps text if it's too long -->
+        <span style="color: var(--text); word-break: break-all; font-size: 0.75rem; text-align: right;">${s.jobId}</span>
       </div>
       <div class="server-card-body">
         <div class="server-unit">
