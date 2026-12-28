@@ -205,7 +205,6 @@ function renderServerList(serversToRender) {
     card.innerHTML = `
       <div class="server-card-header">
         <span>${isPriv} Job ID</span>
-        <!-- ✅ UPDATED: Shows full Job ID and wraps text if it's too long -->
         <span style="color: var(--text); word-break: break-all; font-size: 0.75rem; text-align: right;">${s.jobId}</span>
       </div>
       <div class="server-card-body">
@@ -304,7 +303,18 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
     const server = json.data.servers.find(s => s.jobId === jobId);
-    if (!server || !server.state) throw new Error('Server state not found');
+    
+    // ✅ Graceful handling: If the server went offline between selection and loading
+    if (!server || !server.state) {
+      if (status && !silent) { 
+        status.textContent = `⚠️ Server ${jobId.substring(0,8)}... is no longer active.`; 
+        status.style.color = 'var(--yellow)'; 
+      }
+      currentLiveJobId = null; 
+      document.getElementById('selectedServerDisplay').textContent = 'None';
+      return; 
+    }
+    
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
