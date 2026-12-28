@@ -156,28 +156,19 @@
       <div id="liveDetectedType">Detected Reactor Type: —</div>
       <div id="liveBehaviorText" style="text-align:center; font-family:'Consolas',monospace; font-size:0.8rem; margin-bottom:12px; color:var(--muted);">Behavior: —</div>
       <div id="reactorStatusText" style="text-align: center; font-weight: bold; margin-bottom: 16px; padding: 8px; background: var(--panel-2); border-radius: 6px; border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);">Status: Waiting for data...</div>
-      <!-- ✅ NEW: APRM vs RTP calibration check (U2 only) -->
+      
+      <!-- ✅ NEW: Calibration Warning for U2 -->
       <div id="calibWarning" style="display: none; text-align:center; font-family:'Consolas',monospace; font-size:0.8rem; font-weight:bold; padding:8px; border-radius:6px; margin-bottom:16px; border:1px solid var(--border);"></div>
+      
       <div id="liveDataWarning"></div>
 
-      <!-- Row 4: Fetch Server + Search + Dropdown -->
-      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
-        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; white-space: nowrap;">📡 Refresh Server List</button>
-        
-        <!-- ✅ NEW: Search Bar -->
-        <input type="text" id="serverSearch" placeholder="🔍 Search Job ID or Rods..." oninput="filterServerList()" style="flex: 1; min-width: 200px; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
-        
-        <!-- ✅ NEW: Hide Private Servers Checkbox -->
-        <label style="font-size: 0.85rem; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 5px;">
-          <input type="checkbox" id="hidePrivateCheck" checked onchange="filterServerList()"> Hide Private
-        </label>
-      </div>
-
-      <!-- Server Dropdown -->
-      <div style="margin-bottom: 16px;">
-        <select id="serverSelect" style="width: 100%; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
-          <option value="">-- Select a Server --</option>
-        </select>
+      <!-- ✅ NEW: Clean Server Control Bar -->
+      <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; padding: 15px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);">
+        <button id="fetchServersBtn" onclick="fetchLiveServers()" style="padding: 10px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">📡 Refresh List</button>
+        <button onclick="openServerModal()" style="padding: 10px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">🔍 Browse Servers</button>
+        <div style="flex: 1; font-size: 0.9rem; color: var(--muted);">
+          Selected: <span id="selectedServerDisplay" style="color: var(--text); font-weight: bold; font-family: 'Consolas', monospace;">None</span>
+        </div>
       </div>
 
       <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
@@ -209,7 +200,6 @@
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap;">
         <button id="fuelBurnBtn" onclick="toggleFuelBurn()" style="padding: 10px 16px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-weight: bold; display: none;">🔥 Fuel Auto-Burn: OFF</button>
         
-        <!-- ✅ NEW: Auto Burn Speed Selector (Hidden by default) -->
         <select id="autoBurnSpeed" onchange="onBurnSpeedChange()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; display: none;">
           <option value="0.530">Slow</option>
           <option value="0.795" selected>Normal</option>
@@ -234,15 +224,7 @@
     <div id="rmkRodWarning" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; background: rgba(231,76,60,0.15); border: 1px solid var(--red); color: var(--red);">
       🚨 DANGER: RBMK Rod Inverse Effect! Graphite displacers are killing the reaction. Power will drop.
     </div>
-    <div id="rmkChecklist" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid var(--accent); font-size: 0.85rem;">
-      <h4 style="color: var(--accent); margin-bottom: 6px;">RBMK Specific Rules:</h4>
-      <ul style="margin-left: 18px; color: var(--muted); line-height: 1.6;">
-        <li>1. Keep Voiding Fraction between 13-20%.</li>
-        <li>2. If Overheating > 60%, increase recirculation or drum level to prevent meltdown.</li>
-        <li>3. High drum level drops Steam Quality (lowering power output) but prevents overheating.</li>
-        <li>4. RBMK has a NEGATIVE pressure coefficient: Decreasing pressure INCREASES APRM.</li>
-      </ul>
-    </div>
+    <div id="rmkChecklist" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid var(--accent); font-size: 0.85rem;"></div>
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
@@ -256,6 +238,7 @@
       <h4 style="margin: 0 0 8px 0; color: var(--text);">🛡️ AZ Protection Status (V2.2)</h4>
       <div id="azStatusList" style="color: var(--muted); line-height: 1.5;"></div>
     </div>
+
     <div id="periodInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;"></div>
     <div id="rateInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;margin:8px 0;font-weight:bold;"></div>
     <div id="realLifeInfo" style="font-family:'Consolas',monospace;font-size:0.85rem;color:var(--muted);"></div>
@@ -276,7 +259,7 @@
     <div class="grid">
       <div class="field">
         <label for="iodine">Starting Iodine (%) <span class="hint">[0–100]</span></label>
-        <input type="number" id="iodine" value="0" min="0" max="100" step="0.1">
+        <input type="number" id="iodine" value="" min="0" max="100" step="0.1" placeholder="Enter Iodine">
         <div class="derived">0% if fresh core</div>
       </div>
       <div class="field">
@@ -289,15 +272,15 @@
       </div>
       <div class="field">
         <label for="minutes">Simulate Duration <span id="durLabel" class="hint">(game-min)</span></label>
-        <input type="number" id="minutes" value="30" min="0.1" max="6000" step="0.1">
-        <div class="derived" id="realTimeOut">≈ 330 real-sec (5.50 real-min)</div>
+        <input type="number" id="minutes" value="" min="0.1" max="6000" step="0.1" placeholder="Enter Duration">
+        <div class="derived" id="realTimeOut">≈ —</div>
       </div>
       <div class="field">
         <label for="transientBurnSpeed">Transient Fuel Burn Speed</label>
         <select id="transientBurnSpeed">
-          <option value="0.54">Slow</option>
+          <option value="0.530">Slow</option>
           <option value="0.795" selected>Normal</option>
-          <option value="1.20">Fast</option>
+          <option value="1.472">Fast</option>
         </select>
         <div class="derived">Multiplier used for transient fuel depletion graph</div>
       </div>
@@ -370,16 +353,37 @@
 
   <div class="results" id="transientResults"></div>
 
-  <!-- ═══════ FOOTER ═══════ -->
-  <footer style="text-align: center; padding: 30px 20px; color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border); margin-top: 40px;">
-    <p style="margin-bottom: 8px;">
-      &copy; 2026 creeper. All rights reserved.
-    </p>
-    <p style="font-size: 0.75rem; margin: 0;">
-      Based on "RBWR Reactor Physics" by Delfino Delphis. 
-      Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.
-    </p>
+  <footer>
+    <p style="margin-bottom: 8px;">&copy; 2026 stanleytywong0-lab. All rights reserved.</p>
+    <p style="font-size: 0.75rem; margin: 0;">Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.</p>
   </footer>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SERVER BROWSER MODAL
+     ══════════════════════════════════════════════ -->
+<div id="serverModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center;" onclick="if(event.target === this) closeServerModal()">
+  <div style="background: var(--panel-1); width: 90%; max-width: 800px; max-height: 85vh; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    
+    <!-- Modal Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--border);">
+      <h2 style="margin: 0; color: var(--accent); font-size: 1.5rem;">🌐 Server Browser</h2>
+      <button onclick="closeServerModal()" style="background: transparent; border: none; color: var(--muted); font-size: 1.5rem; cursor: pointer; padding: 0 10px;">✕</button>
+    </div>
+
+    <!-- Modal Controls -->
+    <div style="display: flex; gap: 15px; padding: 15px 20px; border-bottom: 1px solid var(--border); align-items: center;">
+      <input type="text" id="modalServerSearch" placeholder="🔍 Search Job ID, APRM, or Rods..." oninput="filterServerList()" style="flex: 1; padding: 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px;">
+      <label style="color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; white-space: nowrap;">
+        <input type="checkbox" id="modalHidePrivate" checked onchange="filterServerList()"> Hide Private
+      </label>
+    </div>
+
+    <!-- Server Grid -->
+    <div id="serverGrid" style="flex: 1; overflow-y: auto; padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 15px;">
+      <!-- Cards will be injected here by JavaScript -->
+    </div>
+  </div>
 </div>
 
 <script src="math-engine.js"></script>
