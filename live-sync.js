@@ -1,6 +1,8 @@
 // ══════════════════════════════════════════════
-// GLOBAL STATE VARIABLES
+// API CONFIGURATION & GLOBAL STATE
 // ══════════════════════════════════════════════
+const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
+
 let liveUpdateInterval = null;
 let lastUpdatedInterval = null;
 let fuelBurnInterval = null;
@@ -21,6 +23,7 @@ let purePhysicsAPRMRate = 0;
 let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
 let fuelBurnEnabled = false;
 let fuelBurnMultiplier = 0.795;
+
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
@@ -31,6 +34,14 @@ const FUEL_BURN_SCALE = 0.795 / 0.54;
 let lastFetchTime = 0;
 const FETCH_COOLDOWN_MS = 2500;
 let allFetchedServers = [];
+
+function updateManualBurnRate() {
+  if (fuelBurnEnabled) simulateFuelBurn();
+}
+
+function onBurnSpeedChange() {
+  if (fuelBurnEnabled) simulateFuelBurn();
+}
 
 function toggleFuelBurn() {
   fuelBurnEnabled = !fuelBurnEnabled;
@@ -449,7 +460,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         }
       }
       document.getElementById('reactorType').value = detectedType;
-      onReactorTypeChange();
+      if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
       const typeEl = document.getElementById('liveDetectedType');
       if (typeEl) {
         const suffix = override !== 'Auto' ? ' (Forced)' : '';
@@ -475,9 +486,14 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
     }
 
-    if (!fuelBurnEnabled) { updatePreviews(); isLiveRefresh = true; calculateSnapshot(); isLiveRefresh = false; }
+    if (!fuelBurnEnabled) { 
+      if (typeof updatePreviews === 'function') updatePreviews(); 
+      isLiveRefresh = true; 
+      if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
+      isLiveRefresh = false; 
+    }
     if (dynamicSimRunning) { simIodine = (data.Iodine * 100) / 100.0; simXenon = (data.Xenon * 100) / 100.0; }
-    else if (staticTransientActive) { reRunStaticTransient(); }
+    else if (staticTransientActive) { if (typeof reRunStaticTransient === 'function') reRunStaticTransient(); }
 
     lastUpdatedAt = Date.now();
     document.getElementById('selectedServerDisplay').textContent = jobId;
@@ -538,8 +554,8 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   });
 });
 
-switchInputMode('manual');
-onReactorTypeChange();
-updatePreviews();
-updateRealTimePreview();
-checkSaveOnLoad();
+if (typeof switchInputMode === 'function') switchInputMode('manual');
+if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
+if (typeof updatePreviews === 'function') updatePreviews();
+if (typeof updateRealTimePreview === 'function') updateRealTimePreview();
+if (typeof checkSaveOnLoad === 'function') checkSaveOnLoad();
