@@ -1,9 +1,8 @@
 // ══════════════════════════════════════════════
 // CONSTANTS & GLOBALS
 // ══════════════════════════════════════════════
-// 1 game-minute = 11 real-seconds (from header)
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11; 
-const GAME_SCALING = 1 / 3600; // For transient iodine/xenon decay per game-second
+const GAME_SCALING = 1 / 3600; 
 
 function realSecToGameMin(realSec) {
   return (realSec * GAME_SECONDS_PER_REAL_SECOND) / 60;
@@ -16,9 +15,11 @@ function gameMinToRealSec(gameMin) {
 // ══════════════════════════════════════════════
 // REACTOR MODE CALIBRATION CONSTANTS
 // ══════════════════════════════════════════════
+// These are TUNED to match the game's actual behavior, not the PDF's "example" values.
+// The PDF structure is correct, but the constants need game-specific tuning.
 const MODE_CONSTANTS = {
-  'Stable': 1.30,
-  'Classic': 1.30,          // ✅ Lowered from 1.406 to fix high-power overestimation
+  'Stable': 1.35,
+  'Classic': 1.30,            // ✅ Tuned so 92% APRM / 100% recirc reads ~95% (subcritical, matching dropping APRM)
   'Self-Circulating': 1.20,
   'RBMK': 1.10
 };
@@ -27,36 +28,27 @@ const MODE_CONSTANTS = {
 // VOID COEFFICIENT CALCULATION
 // ══════════════════════════════════════════════
 function calcVoidCoeff(aprm, recirc, type) {
-  const a = Math.max(0, Math.min(150, aprm)) / 100;
+  const power = Math.max(0, Math.min(150, aprm)) / 100;
   const r = Math.max(0, Math.min(100, recirc)) / 100;
 
-  // 1. Base void penalty grows with power (more boiling = less moderation)
-  let baseVoid;
   if (type === 'RBMK') {
-    // PDF Physics: RBMK has a POSITIVE void coefficient. 
-    // More voids = MORE power.
-    baseVoid = 1.0 + 0.3 * a; 
-  } else if (type === 'Stable') {
-    baseVoid = 1.0 - 0.4 * a;
-  } else if (type === 'Self-Circulating') {
-    baseVoid = 1.0 - 0.2 * a;
-  } else { 
-    // Classic BWR Physics: NEGATIVE void coefficient.
-    // More voids = LESS power.
-    baseVoid = 1.0 - 0.3 * a;
+    // RBMK: Positive void coefficient (more voids = more power)
+    return 1.0 + 0.3 * power; 
   }
 
-  // 2. Recirculation Relief
-  // PDF Physics: MCP flow pushes water through the core, reducing voiding.
-  // However, it never fully cancels out the void penalty at high power.
-  // At 0% recirc, relief is 0.5. At 100% recirc, relief is 1.0 (halves the penalty).
-  const recircRelief = 0.5 + 0.5 * r; 
-  let vc = baseVoid * recircRelief;
+  // PDF Formula: VoidCoeff = 1 - 0.3 * Power
+  // PDF Note: "BWR reactor have recirculation pumps. They should reduce the effect 
+  // VoidCoefficient (therefore at full recirculation it should equal 1)."
+  //
+  // Implementation: Recirculation reduces the void penalty proportionally.
+  // At 0% recirc: full penalty (1 - 0.3*power)
+  // At 100% recirc: no penalty (1.0)
+  const basePenalty = 0.3 * power;
+  const recircRelief = basePenalty * (1.0 - r); 
+  
+  let vc = 1.0 - recircRelief;
 
-  // RBMK keeps its inverse/positive behaviour unclamped
-  if (type === 'RBMK') return vc;
-
-  // Clamp BWR types so they don't break the math at extremes
+  // Clamp BWR types
   return Math.max(0.2, Math.min(1.0, vc));
 }
 
@@ -64,7 +56,6 @@ function calcVoidCoeff(aprm, recirc, type) {
 // WATER DENSITY
 // ══════════════════════════════════════════════
 function calcWaterDensity(temp) {
-  // Standard IAPWS-97 simplified approximation for liquid water density
   if (temp <= 0) return 1000;
   if (temp >= 374) return 0;
   const t = temp;
@@ -76,6 +67,7 @@ function calcWaterDensity(temp) {
 // CORE REACTIVITY (SomeFactors)
 // ══════════════════════════════════════════════
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, pressure) {
+  // PDF Formula: 2 * (0.2 + RodsPulled * 0.8 / 100)
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
   
   // RBMK Rod Inverse Effect (Graphite Displacer Penalty)
@@ -83,17 +75,22 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
 
   const densityTerm = density / 1000.0;
   const fuelTerm = fuel / 100.0;
-  const xenonTerm = 1.0 - xenon01;
 
-  // Base reactivity formula
+  // PDF Formula: (1 - xenon / 4.5)
+  // Note: xenon01 is 0.0 to 1.0 (e.g. 11% = 0.11)
+  const xenonTerm = 1.0 - (xenon01 / 4.5);
+
+  // Base reactivity formula following PDF structure
   let sf = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
+  
+  // Apply Mode Calibration (tuned to game, not PDF examples)
   sf *= (MODE_CONSTANTS[type] || 1.30);
 
   // Type-specific physics adjustments
   if (type === 'RBMK') {
     // Inverse MCP Effect: More recirc = less power
     sf -= (recirc / 100.0) * 1.5; 
-    // Pressure Coefficient: Lower pressure = more power (positive void coeff)
+    // Pressure Coefficient: Lower pressure = more power
     sf += (7100 - pressure) * 0.0002; 
   } else if (type === 'Self-Circulating') {
     sf += (pressure - 7100) * 0.0001;
@@ -110,7 +107,6 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
 // ══════════════════════════════════════════════
 function reactorPeriod(sf) {
   if (Math.abs(sf - 1.0) < 0.001) return Infinity;
-  // e-fold time in seconds. Tuning constant for game feel.
   const l_star = 0.05; 
   return l_star / (sf - 1.0);
 }
