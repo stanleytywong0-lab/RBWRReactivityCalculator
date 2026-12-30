@@ -11,11 +11,7 @@ function gameMinToRealSec(gameMin) { return (gameMin * 60) / GAME_SECONDS_PER_RE
 // REACTOR MODE CALIBRATION CONSTANTS
 // ══════════════════════════════════════════════
 const MODE_CONSTANTS = {
-  'Stable': 1.35,
-  
-  // === BETA V71 ===
-  'ABWR': 1.38, // Replaces Stable in V71. Tuned for smaller vessel/faster response.
-  
+  'ABWR': 1.38,             // Replaces Stable. Tuned for smaller vessel/faster response.
   'Classic': 1.30,            
   'Self-Circulating': 1.20,   
   'RBMK': 1.10                
@@ -31,28 +27,12 @@ function calcVoidCoeff(aprm, recirc, type) {
   if (type === 'RBMK') return 1.0 + 0.3 * power; 
 
   let basePenalty;
-
-  // === BETA V71 PHYSICS ===
-  if (typeof isBetaMode !== 'undefined' && isBetaMode) {
-    if (type === 'ABWR') {
-      basePenalty = 0.15 * power; // V71 ABWR: stronger high-power self-braking
-    } else if (type === 'Self-Circulating') {
-      basePenalty = 0.25 * power; // V71 Self-Circ: updated void feedback
-    } else if (type === 'Stable') {
-      basePenalty = 0.1 * power;  // Fallback
-    } else {
-      basePenalty = 0.3 * power;  // Classic
-    }
-  } 
-  // === END BETA V71 ===
-  
-  else {
-    // STABLE VERSION PHYSICS
-    if (type === 'Stable') {
-      basePenalty = 0.1 * power; 
-    } else {
-      basePenalty = 0.3 * power; // Classic
-    }
+  if (type === 'ABWR') {
+    basePenalty = 0.15 * power; // V71 ABWR: stronger high-power self-braking
+  } else if (type === 'Self-Circulating') {
+    basePenalty = 0.25 * power; // V71 Self-Circ: updated void feedback
+  } else {
+    basePenalty = 0.3 * power;  // Classic
   }
 
   const recircRelief = basePenalty * (1.0 - r); 
@@ -84,33 +64,14 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
   let sf = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
   sf *= (MODE_CONSTANTS[type] || 1.30);
 
-  // === BETA V71 PHYSICS ===
-  if (typeof isBetaMode !== 'undefined' && isBetaMode) {
-    if (type === 'RBMK') {
-      sf -= (recirc / 100.0) * 1.5; 
-      sf += (7100 - pressure) * 0.0002; 
-    } else if (type === 'Self-Circulating') {
-      sf += (pressure - 7100) * 0.00015; 
-      sf -= (1.0 - (recirc / 100.0)) * 0.0003;
-    } else if (type === 'ABWR') {
-      sf += (pressure - 7100) * 0.00008; // V71 ABWR: smaller vessel, faster pressure response
-    } else if (type === 'Stable') {
-      sf += (pressure - 7100) * 0.00005;
-    }
-  } 
-  // === END BETA V71 ===
-
-  else {
-    // STABLE VERSION PHYSICS
-    if (type === 'RBMK') {
-      sf -= (recirc / 100.0) * 1.5; 
-      sf += (7100 - pressure) * 0.0002; 
-    } else if (type === 'Self-Circulating') {
-      sf += (pressure - 7100) * 0.0001;
-      sf -= (1.0 - (recirc / 100.0)) * 0.00025;
-    } else if (type === 'Stable') {
-      sf += (pressure - 7100) * 0.00005;
-    }
+  if (type === 'RBMK') {
+    sf -= (recirc / 100.0) * 1.5; 
+    sf += (7100 - pressure) * 0.0002; 
+  } else if (type === 'Self-Circulating') {
+    sf += (pressure - 7100) * 0.00015; 
+    sf -= (1.0 - (recirc / 100.0)) * 0.0003;
+  } else if (type === 'ABWR') {
+    sf += (pressure - 7100) * 0.00008; 
   }
 
   return Math.max(0.0001, sf);
