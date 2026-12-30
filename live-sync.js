@@ -3,27 +3,6 @@
 // ══════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
-let liveUpdateInterval = null;
-let lastUpdatedInterval = null;
-let fuelBurnInterval = null;
-let currentLiveJobId = null;
-let currentLiveUnit = 'Unit1';
-let liveUpdateActive = false;
-let lastUpdatedAt = null;
-let typeDetectionEnabled = true;
-let behaviorVerdict = 'Collecting data…';
-let behaviorConfidence = 0;
-let aprmHistory = [];
-let prevRod = null;
-let prevRecirc1 = null;
-let prevRecirc2 = null;
-let isReactorTouched = false;
-let previousAPRM = null;
-let purePhysicsAPRMRate = 0;
-let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
-let fuelBurnEnabled = false;
-let fuelBurnMultiplier = 0.795;
-
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
