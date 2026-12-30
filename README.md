@@ -15,12 +15,6 @@ Features real-time API syncing, advanced transient simulations, and smart reacto
 - **Unit 1 & Unit 2 Support:** Seamlessly switch between units, automatically handling RTP vs APRM offsets.
 - **Live server data is provided by hotment.dev under the MIT License.**
 
-### 🧠 Smart Reactor Type Detection
-No need to manually guess the reactor type. The calculator uses a multi-layered detection system:
-1. **API Metadata:** Instantly identifies **RBMK** (via Drum Level/Steam Quality fields) and **Stable** (via missing recirculation data).
-2. **Physics Verification:** Identifies **Self-Circulating** reactors by calculating the theoretical Classic SomeFactors. If the math says it should be dead, but the game is alive, it flags it as Self-Circulating.
-3. **Manual Override:** Force a specific type using the dropdown.
-
 ### 📊 Advanced Transient Simulator
 - **Static Mode:** Instantly calculates the end-state of a hands-off or scheduled intervention.
 - **Dynamic Stopwatch:** Real-time simulation with live-updating Iodine, Xenon, and Reactor Period graphs.
