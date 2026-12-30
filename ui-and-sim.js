@@ -1,4 +1,29 @@
 // ══════════════════════════════════════════════
+// SIMULATION STATE VARIABLES
+// ══════════════════════════════════════════════
+let liveInterval = null;
+let dynamicSimRunning = false;
+let stopwatchStopped = false;
+let simStep = 0;
+let simIodine = 0;
+let simXenon = 0;
+let simPowers = [];
+let simInfMode = false;
+let simLabels = [];
+let simIodineData = [];
+let simXenonData = [];
+let simPeriodData = [];
+let simChartI = null;
+let simChartX = null;
+let simChartP = null;
+let activeCharts = [];
+let currentDynamicSpeed = 1;
+let currentTransientHandsOff = false;
+let currentTransientGameMins = 0;
+let staticTransientActive = false;
+let staticTransientGameMins = 0;
+let staticTransientHandsOff = false;
+// ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
