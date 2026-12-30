@@ -409,7 +409,7 @@ function checkSaveOnLoad() {
 }
 
 function calculateSnapshot() {
-  if (fuelBurnEnabled) return;
+  // ✅ REMOVED: if (fuelBurnEnabled) return; - This was blocking calculations in Auto mode
   
   hideError();
   const type = document.getElementById('reactorType').value;
@@ -483,46 +483,62 @@ function calculateSnapshot() {
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
-    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.406).toFixed(3)}</td></tr>
+    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.30).toFixed(3)}</td></tr>
     ${type !== 'Classic' ? `<tr><td>Pressure</td><td>${pressure.toFixed(1)} kPa</td></tr>` : ''}
   `;
 
-  document.getElementById('sfValue').textContent = (sf * 100).toFixed(1) + '%';
-  document.getElementById('sfValue').style.color = cat.cls === 'critical' ? 'var(--green)' : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+  // ✅ UPDATE THE BIG NUMBER
+  const sfValueEl = document.getElementById('sfValue');
+  if (sfValueEl) {
+    sfValueEl.textContent = (sf * 100).toFixed(1) + '%';
+    sfValueEl.style.color = cat.cls === 'critical' ? 'var(--green)' : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+  }
 
   const badge = document.getElementById('statusBadge');
-  badge.className = 'status ' + cat.cls;
-  badge.textContent = `${cat.sym}  ${cat.label}`;
+  if (badge) {
+    badge.className = 'status ' + cat.cls;
+    badge.textContent = `${cat.sym}  ${cat.label}`;
+  }
 
   const pEl = document.getElementById('periodInfo');
-  if (isFinite(period) && !isNaN(period)) {
-    const dir = period > 0 ? 'doubling' : 'halving';
-    pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
-  } else if (period === Infinity) {
-    pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
-  } else {
-    pEl.textContent = '';
+  if (pEl) {
+    if (isFinite(period) && !isNaN(period)) {
+      const dir = period > 0 ? 'doubling' : 'halving';
+      pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
+    } else if (period === Infinity) {
+      pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
+    } else {
+      pEl.textContent = '';
+    }
   }
 
   const rEl = document.getElementById('rateInfo');
-  if (isFinite(rate)) {
-    const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-    rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
-  } else {
-    rEl.textContent = '';
+  if (rEl) {
+    if (isFinite(rate)) {
+      const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
+    } else {
+      rEl.textContent = '';
+    }
   }
 
   const rl = realLifeEstimate(sf);
   const rlEl = document.getElementById('realLifeInfo');
-  if (rl) {
+  if (rlEl) {
     if (rl.dir === 'stable') rlEl.textContent = 'Real-life (physics): power is stable.';
     else rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
   }
 
-  document.getElementById('snapshotImprovements').innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
-  document.getElementById('snapshotPanel').classList.add('visible');
-
-  // ✅ REMOVED: Auto-scroll to snapshot panel
+  const improvementsEl = document.getElementById('snapshotImprovements');
+  if (improvementsEl) {
+    improvementsEl.innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
+  }
+  
+  // ✅ SHOW THE SNAPSHOT PANEL
+  const snapPanel = document.getElementById('snapshotPanel');
+  if (snapPanel) {
+    snapPanel.style.display = 'block';
+  }
 }
 
 function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type) {
