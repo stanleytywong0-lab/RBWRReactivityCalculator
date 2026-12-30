@@ -16,41 +16,9 @@
 
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-  <!-- ✅ BETA MODE CSS: Hide beta-only sections by default -->
-  <style>
-    .beta-only { display: none !important; }
-    .beta-banner {
-      background: linear-gradient(90deg, rgba(255,165,0,0.15), rgba(255,100,0,0.15));
-      border: 1px solid orange;
-      color: orange;
-      padding: 10px 16px;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 0.9rem;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .beta-banner .beta-tag {
-      background: orange;
-      color: black;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: bold;
-    }
-  </style>
 </head>
 <body>
 <div class="container">
-
-  <!-- ═══════ BETA MODE BANNER (Only shows when ?beta=true) ═══════ -->
-  <div class="beta-banner beta-only">
-    <span class="beta-tag">BETA</span>
-    <span>🧪 You are running Version 71 Beta Mode (ABWR & Natural Circulation physics). <a href="?" style="color: orange; text-decoration: underline;">Exit Beta</a></span>
-  </div>
 
   <!-- ═══════ SAVE BANNER ═══════ -->
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
@@ -69,10 +37,7 @@
   <!-- ═══════ HEADER ═══════ -->
   <header>
     <h1>⚛ RBWR Reactivity Calculator</h1>
-    <p data-stable-text='Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec'
-       data-beta-text='Based on "RBWR Reactor Physics" by Delfino Delphis · V71 Beta: ABWR & Natural Circulation physics active'>
-       Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec
-    </p>
+    <p>Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec</p>
   </header>
 
   <!-- ═══════ INPUT PANEL ═══════ -->
@@ -91,7 +56,7 @@
         <div class="field">
           <label for="reactorType">Reactor Configuration</label>
           <select id="reactorType" onchange="onReactorTypeChange(); updatePreviews();">
-            <option value="Stable">Stable (Natural Circulation: Minimal, Stability: High)</option>
+            <option value="ABWR">ABWR (Natural Circulation: Minimal, Stability: High)</option>
             <option value="Classic" selected>Classic (Natural Circulation: Moderate, Stability: Medium)</option>
             <option value="Self-Circulating">Self-Circulating (Natural Circulation: High, Stability: Low)</option>
             <option value="RBMK">RBMK (Natural Circulation: Variable, Stability: Very Low)</option>
@@ -226,7 +191,7 @@
           <select id="autoTypeOverride" onchange="applyTypeOverride()" style="padding: 6px 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font-size: 0.85rem; cursor: pointer;">
             <option value="Auto">Auto Detect</option>
             <option value="Classic">Classic</option>
-            <option value="Stable">Stable</option>
+            <option value="ABWR">ABWR</option>
             <option value="Self-Circulating">Self-Circulating</option>
             <option value="RBMK">RBMK</option>
           </select>
@@ -271,6 +236,27 @@
     </div>
     <div id="rmkChecklist" style="display: none; margin-bottom: 16px; padding: 12px; border-radius: 6px; background: var(--panel-2); border-left: 4px solid var(--accent); font-size: 0.85rem;"></div>
     <div id="typeWarning" style="margin-bottom: 16px; padding: 12px; border-radius: 6px; font-weight: bold; display: none;"></div>
+
+    <!-- ✅ V71: Self-Circ Operating Map -->
+    <div id="selfCircMapCard" style="display:none; margin:14px 0; padding:14px; border-radius:8px; background:rgba(167,139,250,0.06); border:1px solid var(--purple);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0; color:var(--purple);">🗺️ Self-Circ Operating Map</h3>
+        <span id="scmReadout" style="font-family:'Consolas',monospace; font-size:0.72rem; color:var(--muted); max-width:100%;"></span>
+      </div>
+      <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+        <svg viewBox="0 0 320 240" style="width:260px; height:195px; background:var(--panel-2); border-radius:6px; border:1px solid var(--border);"></svg>
+        <div>
+          <div id="scmStatus" style="font-size:1.25rem; font-weight:bold;">—</div>
+          <div id="scmAdvice" style="font-size:0.82rem; color:var(--muted); max-width:200px; margin-top:4px;"></div>
+          <div style="font-size:0.7rem; color:var(--muted); margin-top:8px; line-height:1.4;">
+            <span style="color:var(--red)">■</span> DIPOLE (no ops) &nbsp;
+            <span style="color:var(--orange)">■</span> FLASHING &nbsp;
+            <span style="color:var(--accent)">—</span> natural-circ band
+          </div>
+        </div>
+      </div>
+    </div>
+
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
       <div class="value" id="sfValue">—</div>
@@ -398,25 +384,9 @@
 
   <div class="results" id="transientResults"></div>
 
-  <!-- ═══════ V71 BETA INFO PANEL (Only shows in Beta Mode) ═══════ -->
-  <div class="panel beta-only" style="border-color: orange; background: rgba(255,165,0,0.05);">
-    <h2 style="color: orange;">🧪 V71 Beta Features</h2>
-    <p style="color: var(--muted); font-size: 0.9rem;">The following physics changes are active in Beta Mode:</p>
-    <ul style="color: var(--text); font-size: 0.9rem; line-height: 1.6;">
-      <li><strong>ABWR replaces Stable:</strong> Smaller vessel, faster pressure response, stronger high-power self-braking.</li>
-      <li><strong>Natural Circulation:</strong> Self-Circulating mode now uses heat-driven flow instead of powered pumps.</li>
-      <li><strong>Rod Balance:</strong> Control rod symmetry now physically affects natural circulation flow.</li>
-      <li><strong>Updated Void Feedback:</strong> Low-pressure startup boiling swings and rod heating feedback.</li>
-    </ul>
-  </div>
-
   <footer>
     <p style="margin-bottom: 8px;">&copy; 2026 stanleytywong0-lab. All rights reserved.</p>
-    <p style="font-size: 0.75rem; margin: 0;"
-       data-stable-text='Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.'
-       data-beta-text='V71 Beta Mode active. Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.'>
-       Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.
-    </p>
+    <p style="font-size: 0.75rem; margin: 0;">Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.</p>
   </footer>
 </div>
 
