@@ -101,7 +101,8 @@ function switchInputMode(mode) {
     btnManual.style.color = 'var(--text)';
     
     // ✅ FORCE HIDE Snapshot Panel in Auto Mode (prevents the empty '—' from showing)
-    document.getElementById('snapshotPanel').style.display = 'none';
+    document.getElementById('snapshot-results').style.display = 'block'; // In manual mode
+    document.getElementById('snapshot-results').style.display = 'block'; // In auto mode (since you want it visible there too)    
     
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
