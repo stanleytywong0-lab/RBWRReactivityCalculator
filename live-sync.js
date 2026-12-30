@@ -6,7 +6,6 @@ const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
-let simulatedFuelValue = null;
 const FUEL_BURN_MAP = { 0.36: 0.530, 0.54: 0.795, 0.72: 1.060, 1.0: 1.472 };
 const FUEL_BURN_SCALE = 0.795 / 0.54;
 
