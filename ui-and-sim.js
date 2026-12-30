@@ -494,13 +494,14 @@ function calculateSnapshot() {
 }
 
 function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type) {
-  const calib = MODE_CONSTANTS[type] || 1.406;
+  const calib = MODE_CONSTANTS[type] || 1.30;
   let html = `<div class="improvement" style="word-break: break-word; overflow: visible;"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
+  // If perfectly critical
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
-    if (recirc > 0 && type === 'RBMK') html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (+${((recirc/100)*1.5*100).toFixed(2)}%)</li>`;
+    if (recirc > 0 && type === 'RBMK') html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (Inverse Effect)</li>`;
     else if (recirc < 100 && type !== 'RBMK') {
       const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
       html += `<li>Recirc ${recirc.toFixed(0)}% → 100%: +${(sensPerPct*(100-recirc)*100).toFixed(2)}% reactivity</li>`;
@@ -509,29 +510,56 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
     return html;
   }
 
-  html += sf < 1 ? `<div style="margin-top:6px;">Reactor is SUBCRITICAL. To raise reactivity:</div>` : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
+  const isSubcritical = sf < 1.0;
+  html += isSubcritical ? `<div style="margin-top:6px;">Reactor is SUBCRITICAL. To raise reactivity:</div>` : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
   html += `<ul>`;
 
-  if (recirc > 0 && type === 'RBMK') html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
-  else if (recirc < 100 && type !== 'RBMK') {
+  // ✅ 1. RECIRCULATION LOGIC
+  if (type === 'RBMK') {
+    if (isSubcritical) {
+      // To raise power in RBMK: LOWER recirculation
+      html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
+    } else {
+      // To lower power in RBMK: RAISE recirculation
+      html += `<li><b>1. Recirculation (RBMK):</b> Raising to 100% lowers reactivity (Inverse Effect)</li>`;
+    }
+  } else {
+    // BWR types (Classic, Stable, Self-Circulating)
     const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
-    html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
+    if (isSubcritical && recirc < 100) {
+      html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
+    } else if (!isSubcritical && recirc > 0) {
+      // ✅ NEW: How to lower power for BWR
+      html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 0% lowers reactivity by <b>${(sensPerPct*recirc*100).toFixed(2)}%</b></li>`;
+    }
   }
 
-  if (type === 'RBMK' && rods >= 60 && rods <= 80) html += `<li><b>2. Control rods (RBMK):</b> Pulling PAST 80% will REMOVE the penalty and add reactivity.</li>`;
-  else {
+  // ✅ 2. CONTROL RODS LOGIC
+  if (type === 'RBMK' && rods >= 60 && rods <= 80) {
+    html += `<li><b>2. Control rods (RBMK):</b> ⚠️ You are in the Graphite Displacer Zone (60-80%). Push rods BELOW 60% to lower power safely.</li>`;
+  } else {
     const rodSensPerPct = calib * 2 * 0.8 / 100 * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-    if (sf < 1.0 && rods < 100) html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>+${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
+    if (isSubcritical && rods < 100) {
+      html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>+${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
+    } else if (!isSubcritical && rods > 0) {
+      // ✅ NEW: How to lower power by inserting rods
+      html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 0% lowers reactivity by <b>${(rodSensPerPct * rods * 100).toFixed(2)}%</b></li>`;
+    }
   }
 
-  if (xenon01 > 0 && sf < 1.0) {
+  // ✅ 3. XENON LOGIC
+  if (xenon01 > 0 && isSubcritical) {
     const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
     html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>+${(gainFull*100).toFixed(2)}%</b></li>`;
+  } else if (xenon01 < 1.0 && !isSubcritical) {
+    // ✅ NEW: How Xenon buildup will naturally lower power
+    const lossFull = calib * 2 * rodTerm * densityTerm * fuelTerm * (1.0 - xenon01) * voidCoeff;
+    html += `<li><b>3. Xenon buildup:</b> Waiting for Xenon to reach 100% will naturally lower reactivity by <b>${(lossFull*100).toFixed(2)}%</b></li>`;
   }
+
   html += `</ul></div>`;
   return html;
 }
-
 function showTransientPanel() {
   document.getElementById('transientPanel').classList.add('visible');
   document.getElementById('transientPanel').scrollIntoView({ behavior: 'smooth' });
