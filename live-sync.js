@@ -305,6 +305,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
   if (!isAutoRefresh && !silent && status) { status.textContent = 'Loading server state...'; status.style.color = 'var(--muted)'; }
+  
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
@@ -359,42 +360,42 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
 
-    // ✅ SIMPLE FUEL UPDATE (No fancy status messages)
+    // ✅ SMART API FUEL OVERRIDE
     const fuelInput = document.getElementById('fuel');
-    if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        if (data.EstimatedFuel === 100 && parseFloat(fuelInput.value) < 50) {
+    const currentFuelVal = parseFloat(fuelInput.value);
+    const apiFuel = data.EstimatedFuel;
+    if (!fuelBurnEnabled && !lockedFields.fuel && apiFuel !== null && apiFuel !== undefined) {
+        if (apiFuel === 100 && currentFuelVal < 50) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
+            if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
+        } else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
+            fuelInput.value = apiFuel.toFixed(2);
+            if (status) { status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`; status.style.color = 'var(--accent)'; }
         } else {
-            fuelInput.value = data.EstimatedFuel.toFixed(2);
+            if (status && status.textContent.includes('Synced Fuel to API')) { status.textContent = ''; status.style.color = 'var(--muted)'; }
         }
     }
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
-    // ✅ V71 REVERSE ENGINEERED RECIRCULATION
+
+    // ✅ V71 SAFE RECIRC: never leave a stale value when pumps are off
     const recircInput = document.getElementById('recirc');
-    let finalRecirc = null;
+    const r1 = data.Recirc1;
+    const estNext = parseFloat(data['estimated_next_recirc']);
+    const rods = parseFloat(data['Avg. Rod']) || 0;
 
-    // 1. Standard API (Classic/Stable/RBMK)
-    if (data.Recirc1 !== null && data.Recirc1 !== undefined && data.Recirc1 > 0) {
-        finalRecirc = data.Recirc1;
-    } 
-    // 2. V71 Self-Circulating (Pumps are 0, so we calculate it)
-    else if (data['estimated_next_recirc'] !== undefined) {
-        const baseFlow = data['estimated_next_recirc'];
-        const rodBonus = (data['Avg. Rod'] || 0) / 3; // Rods affect natural circulation in V71
-        finalRecirc = baseFlow + rodBonus;
-        console.log(`[V71 Calc] Base: ${baseFlow} + Rods(${data['Avg. Rod']}/3) = ${finalRecirc.toFixed(1)}%`);
-    }
-
-    // 3. Apply the value
-    if (finalRecirc !== null) {
-        recircInput.value = finalRecirc.toFixed(1);
-    }
-
-    // 4. Safety fallback
-    if (recircInput.value === '' || isNaN(parseFloat(recircInput.value))) {
-        recircInput.value = '0';
+    if (r1 !== null && r1 !== undefined && r1 > 0) {
+        // Real pump speed (Classic / Stable / RBMK with pumps running)
+        recircInput.value = r1.toFixed(1);
+    } else if (!isNaN(estNext)) {
+        // V71 self-circ: pumps off -> reverse-engineered natural core flow
+        let coreFlow = estNext + rods / 3;
+        coreFlow = Math.max(0, Math.min(100, coreFlow));   // clamp, no overflow
+        recircInput.value = coreFlow.toFixed(1);
+        console.log(`[V71 Core Flow] est ${estNext} + rods(${rods.toFixed(1)}/3) = ${coreFlow.toFixed(1)}%`);
+    } else {
+        recircInput.value = '0';   // hard reset so the box is NEVER stale
     }
 
     const calib = document.getElementById('calibWarning');
@@ -433,7 +434,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ SIMPLE TYPE DETECTION (Reverted to basic recirc check)
+    // ✅ SIMPLE TYPE DETECTION (Fixed for V71 Self-Circ)
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
@@ -445,7 +446,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       } else {
         if (isScrammed || isLowPower) {
           detectedType = 'Classic';
-        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
+        } 
+        // ✅ FIXED: Check for 0 OR null for recirc pumps
+        else if (data.APRM > 10 && (currentRecirc1 === 0 || currentRecirc1 == null) && (currentRecirc2 === 0 || currentRecirc2 == null)) {
           detectedType = 'Self-Circulating';
         } else {
           detectedType = 'Classic';
