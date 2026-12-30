@@ -256,6 +256,25 @@
         </div>
       </div>
     </div>
+    <!-- ✅ V71: ABWR Power-Flow Map -->
+    <div id="abwrMapCard" style="display:none; margin:14px 0; padding:14px; border-radius:8px; background:rgba(62,207,142,0.06); border:1px solid var(--green);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0; color:var(--green);">⚛️ ABWR Power-Flow Map</h3>
+        <span id="abwrReadout" style="font-family:'Consolas',monospace; font-size:0.72rem; color:var(--muted);"></span>
+      </div>
+      <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+        <svg viewBox="0 0 320 240" style="width:300px; height:225px; background:var(--panel-2); border-radius:6px; border:1px solid var(--border);"></svg>
+        <div>
+          <div id="abwrStatus" style="font-size:1.25rem; font-weight:bold;">—</div>
+          <div id="abwrAdvice" style="font-size:0.82rem; color:var(--muted); max-width:220px; margin-top:4px;"></div>
+          <div style="font-size:0.7rem; color:var(--muted); margin-top:8px; line-height:1.4;">
+            <span style="color:var(--red)">■</span> NO OPS / MELLLA / CAVITATION<br>
+            <span style="color:var(--orange)">■</span> SURVEILLANCE<br>
+            <span style="color:var(--green)">■</span> BEP (fuel efficient)
+          </div>
+        </div>
+      </div>
+    </div>
 
     <table class="factor-table" id="factorTable"></table>
     <div class="big-result">
