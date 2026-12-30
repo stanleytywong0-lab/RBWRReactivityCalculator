@@ -55,50 +55,6 @@ const FETCH_COOLDOWN_MS = 2500;
 let allFetchedServers = [];
 
 // ══════════════════════════════════════════════
-// BETA MODE (V71) VIA URL PARAMETER
-// ══════════════════════════════════════════════
-const urlParams = new URLSearchParams(window.location.search);
-let isBetaMode = urlParams.get('beta') === 'true';
-window.isBetaMode = isBetaMode;
-
-function applyBetaUI() {
-  const swapDropdown = (id, oldVal, newVal, newText) => {
-    const select = document.getElementById(id);
-    if (!select) return;
-    const options = select.options;
-    for (let i = 0; i < options.length; i++) {
-      if (options[i].value === oldVal) { 
-        options[i].value = newVal; 
-        options[i].text = newText; 
-        break; 
-      }
-    }
-    if (select.value === oldVal) select.value = newVal;
-  };
-
-  if (isBetaMode) {
-    console.log('🧪 V71 Beta Mode is ACTIVE via URL parameter.');
-    document.body.classList.add('beta-mode');
-    
-    swapDropdown('reactorType', 'Stable', 'ABWR', 'ABWR (V71 Beta)');
-    swapDropdown('autoTypeOverride', 'Stable', 'ABWR', 'ABWR (V71 Beta)');
-    
-    document.querySelectorAll('[data-beta-text]').forEach(el => { el.textContent = el.getAttribute('data-beta-text'); });
-    document.querySelectorAll('.beta-only').forEach(el => el.style.display = 'block');
-    document.querySelectorAll('.stable-only').forEach(el => el.style.display = 'none');
-  } else {
-    document.body.classList.remove('beta-mode');
-    
-    swapDropdown('reactorType', 'ABWR', 'Stable', 'Stable');
-    swapDropdown('autoTypeOverride', 'ABWR', 'Stable', 'Stable');
-    
-    document.querySelectorAll('[data-stable-text]').forEach(el => { el.textContent = el.getAttribute('data-stable-text'); });
-    document.querySelectorAll('.beta-only').forEach(el => el.style.display = 'none');
-    document.querySelectorAll('.stable-only').forEach(el => el.style.display = 'block');
-  }
-}
-
-// ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
@@ -234,7 +190,7 @@ function applyTypeOverride() {
       typeEl.textContent = `Detected Reactor Type: ${override} (Forced)`;
       if (override === 'RBMK') typeEl.style.color = 'var(--red)';
       else if (override === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
-      else if (override === 'Stable' || override === 'ABWR') typeEl.style.color = 'var(--green)';
+      else if (override === 'ABWR') typeEl.style.color = 'var(--green)';
       else typeEl.style.color = 'var(--accent)';
     }
   }
@@ -280,8 +236,7 @@ function onReactorTypeChange() {
   const recircWarn = document.getElementById('rmkRecircWarning');
   const pressureField = document.getElementById('pressureField');
 
-  if (type === 'Stable') natEl.textContent = "Natural Circulation: Minimal";
-  else if (type === 'ABWR') natEl.textContent = "Natural Circulation: Moderate (ABWR)";
+  if (type === 'ABWR') natEl.textContent = "Natural Circulation: Minimal (ABWR)";
   else if (type === 'Classic') natEl.textContent = "Natural Circulation: Moderate";
   else if (type === 'Self-Circulating') natEl.textContent = "Natural Circulation: High";
   else if (type === 'RBMK') natEl.textContent = "Natural Circulation: Variable";
@@ -336,7 +291,7 @@ function updatePreviews() {
   const type = document.getElementById('reactorType').value;
 
   if (!isNaN(aprm)) {
-    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - (type === 'Stable' ? 0.4 : type === 'ABWR' ? 0.15 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
+    const baseVoid = type === 'RBMK' ? 1.0 + 0.3 * (aprm/100) : 1.0 - (type === 'ABWR' ? 0.15 : type === 'Self-Circulating' ? 0.2 : 0.3) * (aprm/100);
     document.getElementById('baseVoidOut').textContent = `Base Void Coeff: ${baseVoid.toFixed(4)}`;
     if (!isNaN(recirc)) {
       const vc = calcVoidCoeff(aprm, recirc, type);
@@ -503,11 +458,7 @@ function calculateSnapshot() {
   const rmkChecklist = document.getElementById('rmkChecklist');
 
   warnEl.style.display = 'block';
-  if (type === 'Stable') {
-    warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
-    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
-    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
-  } else if (type === 'ABWR') {
+  if (type === 'ABWR') {
     warnEl.textContent = "⚙️ ABWR: smaller vessel, faster pressure response, strong high-power self-braking.";
     warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
@@ -532,7 +483,7 @@ function calculateSnapshot() {
     <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
-    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.406).toFixed(3)}</td></tr>
+    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.30).toFixed(3)}</td></tr>
     ${type !== 'Classic' ? `<tr><td>Pressure</td><td>${pressure.toFixed(1)} kPa</td></tr>` : ''}
   `;
 
@@ -571,7 +522,7 @@ function calculateSnapshot() {
   document.getElementById('snapshotImprovements').innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
   document.getElementById('snapshotPanel').classList.add('visible');
 
-  // ✅ V71 BETA: render the Self-Circ Operating Map
+  // ✅ V71: render the Self-Circ Operating Map
   if (typeof renderSelfCircMap === 'function') {
     renderSelfCircMap(aprm, recirc, SNAPSHOT.period, getVal('level'), getVal('fwt'), getVal('preheater'));
   }
@@ -636,7 +587,7 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
 }
 
 // ══════════════════════════════════════════════
-// V71 BETA: SELF-CIRC OPERATING MAP
+// V71: SELF-CIRC OPERATING MAP
 // ══════════════════════════════════════════════
 const NC_UPPER = [[12,0],[35,20],[55,40],[70,60],[78,80],[84,100],[88,120]];
 const NC_LOWER = [[18,0],[33,20],[48,40],[58,60],[64,80],[70,100],[74,120]];
@@ -669,7 +620,7 @@ function selfCircZone(P, F, period) {
 function renderSelfCircMap(P, F, period, level, fwt, phf) {
   const card = document.getElementById('selfCircMapCard');
   if (!card) return;
-  const show = isBetaMode && document.getElementById('reactorType').value === 'Self-Circulating';
+  const show = document.getElementById('reactorType').value === 'Self-Circulating';
   card.style.display = show ? 'block' : 'none';
   if (!show) return;
 
@@ -877,11 +828,11 @@ function startDynamicSimulation(iodine, xenon, powers, totalGameMins, speed, han
     let rTerm = SNAPSHOT.rodTerm;
     if (SNAPSHOT.type === 'RBMK' && SNAPSHOT.rods >= 60 && SNAPSHOT.rods <= 80) rTerm *= 0.4;
     let sf = 2 * rTerm * SNAPSHOT.densityTerm * SNAPSHOT.fuelTerm * (1 - xen) * vc;
-    sf *= (MODE_CONSTANTS[SNAPSHOT.type] || 1.406);
+    sf *= (MODE_CONSTANTS[SNAPSHOT.type] || 1.30);
     const pressure = getVal('pressure') || 7100;
     if (SNAPSHOT.type === 'RBMK') { sf -= (SNAPSHOT.recirc / 100.0) * 1.5; sf += (7100 - pressure) * 0.0002; }
-    else if (SNAPSHOT.type === 'Self-Circulating') { sf += (pressure - 7100) * 0.0001; sf -= (1.0 - (SNAPSHOT.recirc / 100.0)) * 0.00025; }
-    else if (SNAPSHOT.type === 'Stable' || SNAPSHOT.type === 'ABWR') { sf += (pressure - 7100) * 0.00005; }
+    else if (SNAPSHOT.type === 'Self-Circulating') { sf += (pressure - 7100) * 0.00015; sf -= (1.0 - (SNAPSHOT.recirc / 100.0)) * 0.0003; }
+    else if (SNAPSHOT.type === 'ABWR') { sf += (pressure - 7100) * 0.00008; }
     return Math.max(0.0001, sf);
   };
 
@@ -1017,7 +968,7 @@ function renderDynamicUI(totalMins, handsOff, infMode) {
 }
 
 function renderStaticResults(history, snap, minutes, handsOff) {
-  const calib = MODE_CONSTANTS[snap.type] || 1.406;
+  const calib = MODE_CONSTANTS[snap.type] || 1.30;
   const pressure = getVal('pressure') || 7100;
 
   const sfAt = (i) => {
@@ -1027,8 +978,8 @@ function renderStaticResults(history, snap, minutes, handsOff) {
     let sf = 2 * rTerm * snap.densityTerm * snap.fuelTerm * (1 - history[i].xenon) * vc;
     sf *= calib;
     if (snap.type === 'RBMK') { sf -= (snap.recirc / 100.0) * 1.5; sf += (7100 - pressure) * 0.0002; }
-    else if (snap.type === 'Self-Circulating') { sf += (pressure - 7100) * 0.0001; sf -= (1.0 - (snap.recirc / 100.0)) * 0.00025; }
-    else if (snap.type === 'Stable' || snap.type === 'ABWR') { sf += (pressure - 7100) * 0.00005; }
+    else if (snap.type === 'Self-Circulating') { sf += (pressure - 7100) * 0.00015; sf -= (1.0 - (snap.recirc / 100.0)) * 0.0003; }
+    else if (snap.type === 'ABWR') { sf += (pressure - 7100) * 0.00008; }
     return Math.max(0.0001, sf);
   };
   const periodAt = (i) => reactorPeriod(sfAt(i));
@@ -1180,6 +1131,3 @@ function renderDuration(history, sfAt, snap) {
   html += `</div></div>`;
   return html;
 }
-
-// Apply beta UI on load
-applyBetaUI();
