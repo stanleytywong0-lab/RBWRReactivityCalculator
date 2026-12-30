@@ -572,8 +572,42 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   });
 });
 
-if (typeof switchInputMode === 'function') switchInputMode('manual');
-if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
-if (typeof updatePreviews === 'function') updatePreviews();
-if (typeof updateRealTimePreview === 'function') updateRealTimePreview();
-if (typeof checkSaveOnLoad === 'function') checkSaveOnLoad();
+// ══════════════════════════════════════════════
+// INPUT MODE SWITCHING (FIXED - now defined here)
+// ══════════════════════════════════════════════
+function switchInputMode(mode) {
+  const manualSection = document.getElementById('manualInputSection');
+  const autoSection = document.getElementById('autoInputSection');
+  const manualBtn = document.getElementById('manualModeBtn');
+  const autoBtn = document.getElementById('autoModeBtn');
+
+  if (mode === 'manual') {
+    if (manualSection) manualSection.style.display = 'block';
+    if (autoSection) autoSection.style.display = 'none';
+    if (manualBtn) { manualBtn.classList.add('active'); manualBtn.style.background = 'var(--accent)'; manualBtn.style.color = 'var(--bg)'; }
+    if (autoBtn) { autoBtn.classList.remove('active'); autoBtn.style.background = 'var(--panel-2)'; autoBtn.style.color = 'var(--text)'; }
+  } else if (mode === 'auto') {
+    if (manualSection) manualSection.style.display = 'none';
+    if (autoSection) autoSection.style.display = 'block';
+    if (autoBtn) { autoBtn.classList.add('active'); autoBtn.style.background = 'var(--accent)'; autoBtn.style.color = 'var(--bg)'; }
+    if (manualBtn) { manualBtn.classList.remove('active'); manualBtn.style.background = 'var(--panel-2)'; manualBtn.style.color = 'var(--text)'; }
+  }
+
+  // Refresh fuel burn UI for the new mode
+  if (typeof updateManualBurnRate === 'function') updateManualBurnRate();
+  if (typeof onBurnSpeedChange === 'function') onBurnSpeedChange();
+}
+
+// Expose globally so HTML onclick handlers work immediately
+window.switchInputMode = switchInputMode;
+
+// ══════════════════════════════════════════════
+// INITIALIZATION (deferred to DOM ready)
+// ══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  switchInputMode('manual');
+  if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
+  if (typeof updatePreviews === 'function') updatePreviews();
+  if (typeof updateRealTimePreview === 'function') updateRealTimePreview();
+  if (typeof checkSaveOnLoad === 'function') checkSaveOnLoad();
+});
