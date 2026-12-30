@@ -371,7 +371,31 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
-    if (data.Recirc1 !== null) document.getElementById('recirc').value = data.Recirc1.toFixed(1);
+    // ✅ V71 REVERSE ENGINEERED RECIRCULATION
+    const recircInput = document.getElementById('recirc');
+    let finalRecirc = null;
+
+    // 1. Standard API (Classic/Stable/RBMK)
+    if (data.Recirc1 !== null && data.Recirc1 !== undefined && data.Recirc1 > 0) {
+        finalRecirc = data.Recirc1;
+    } 
+    // 2. V71 Self-Circulating (Pumps are 0, so we calculate it)
+    else if (data['estimated_next_recirc'] !== undefined) {
+        const baseFlow = data['estimated_next_recirc'];
+        const rodBonus = (data['Avg. Rod'] || 0) / 3; // Rods affect natural circulation in V71
+        finalRecirc = baseFlow + rodBonus;
+        console.log(`[V71 Calc] Base: ${baseFlow} + Rods(${data['Avg. Rod']}/3) = ${finalRecirc.toFixed(1)}%`);
+    }
+
+    // 3. Apply the value
+    if (finalRecirc !== null) {
+        recircInput.value = finalRecirc.toFixed(1);
+    }
+
+    // 4. Safety fallback
+    if (recircInput.value === '' || isNaN(parseFloat(recircInput.value))) {
+        recircInput.value = '0';
+    }
 
     const calib = document.getElementById('calibWarning');
     if (calib) {
