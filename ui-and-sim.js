@@ -61,12 +61,10 @@ function switchInputMode(mode) {
   const autoSection = document.getElementById('autoInputSection');
   const btnManual = document.getElementById('btnManual');
   const btnAuto = document.getElementById('btnAuto');
-
   const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
   const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
   const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
   const manualBurnSpeed = document.getElementById('manualBurnSpeed');
-  
   const autoBurnBtn = document.getElementById('fuelBurnBtn');
   const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
   const autoBurnInfo = document.getElementById('fuelBurnInfo');
@@ -80,8 +78,8 @@ function switchInputMode(mode) {
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     
-    // ✅ SHOW Snapshot Panel in Manual Mode
-    document.getElementById('snapshotPanel').classList.add('visible');
+    // ✅ FORCE SHOW Snapshot Panel in Manual Mode
+    document.getElementById('snapshotPanel').style.display = 'block';
     
     if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
     if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
@@ -102,8 +100,8 @@ function switchInputMode(mode) {
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
     
-    // ✅ HIDE Snapshot Panel in Auto Mode (prevents it from showing on manual page)
-    document.getElementById('snapshotPanel').classList.remove('visible');
+    // ✅ FORCE HIDE Snapshot Panel in Auto Mode (prevents the empty '—' from showing)
+    document.getElementById('snapshotPanel').style.display = 'none';
     
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
