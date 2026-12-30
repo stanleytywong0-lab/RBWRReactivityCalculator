@@ -16,9 +16,41 @@
 
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- ✅ BETA MODE CSS: Hide beta-only sections by default -->
+  <style>
+    .beta-only { display: none !important; }
+    .beta-banner {
+      background: linear-gradient(90deg, rgba(255,165,0,0.15), rgba(255,100,0,0.15));
+      border: 1px solid orange;
+      color: orange;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .beta-banner .beta-tag {
+      background: orange;
+      color: black;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+  </style>
 </head>
 <body>
 <div class="container">
+
+  <!-- ═══════ BETA MODE BANNER (Only shows when ?beta=true) ═══════ -->
+  <div class="beta-banner beta-only">
+    <span class="beta-tag">BETA</span>
+    <span>🧪 You are running Version 71 Beta Mode (ABWR & Natural Circulation physics). <a href="?" style="color: orange; text-decoration: underline;">Exit Beta</a></span>
+  </div>
 
   <!-- ═══════ SAVE BANNER ═══════ -->
   <div id="saveBanner" class="panel" style="display: none; border-color: var(--green); background: rgba(62,207,142,0.1); margin-bottom: 20px;">
@@ -37,7 +69,10 @@
   <!-- ═══════ HEADER ═══════ -->
   <header>
     <h1>⚛ RBWR Reactivity Calculator</h1>
-    <p>Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec</p>
+    <p data-stable-text='Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec'
+       data-beta-text='Based on "RBWR Reactor Physics" by Delfino Delphis · V71 Beta: ABWR & Natural Circulation physics active'>
+       Based on "RBWR Reactor Physics" by Delfino Delphis · 1 game-min = 11 real-sec
+    </p>
   </header>
 
   <!-- ═══════ INPUT PANEL ═══════ -->
@@ -363,9 +398,25 @@
 
   <div class="results" id="transientResults"></div>
 
+  <!-- ═══════ V71 BETA INFO PANEL (Only shows in Beta Mode) ═══════ -->
+  <div class="panel beta-only" style="border-color: orange; background: rgba(255,165,0,0.05);">
+    <h2 style="color: orange;">🧪 V71 Beta Features</h2>
+    <p style="color: var(--muted); font-size: 0.9rem;">The following physics changes are active in Beta Mode:</p>
+    <ul style="color: var(--text); font-size: 0.9rem; line-height: 1.6;">
+      <li><strong>ABWR replaces Stable:</strong> Smaller vessel, faster pressure response, stronger high-power self-braking.</li>
+      <li><strong>Natural Circulation:</strong> Self-Circulating mode now uses heat-driven flow instead of powered pumps.</li>
+      <li><strong>Rod Balance:</strong> Control rod symmetry now physically affects natural circulation flow.</li>
+      <li><strong>Updated Void Feedback:</strong> Low-pressure startup boiling swings and rod heating feedback.</li>
+    </ul>
+  </div>
+
   <footer>
     <p style="margin-bottom: 8px;">&copy; 2026 stanleytywong0-lab. All rights reserved.</p>
-    <p style="font-size: 0.75rem; margin: 0;">Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.</p>
+    <p style="font-size: 0.75rem; margin: 0;"
+       data-stable-text='Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.'
+       data-beta-text='V71 Beta Mode active. Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.'>
+       Based on "RBWR Reactor Physics" by Delfino Delphis. Live data provided by <a href="https://rbwr.hotment.dev" target="_blank" style="color: var(--accent); text-decoration: none;">hotment.dev</a>.
+    </p>
   </footer>
 </div>
 
