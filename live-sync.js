@@ -309,22 +309,22 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
   if (!isAutoRefresh && !silent && status) { status.textContent = 'Loading server state...'; status.style.color = 'var(--muted)'; }
-  
+
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
     const server = json.data.servers.find(s => s.jobId === jobId);
-    
+
     if (!server || !server.state) {
-      if (status && !silent) { 
-        status.textContent = `⚠️ Server ${jobId.substring(0,8)}... is no longer active.`; 
-        status.style.color = 'var(--yellow)'; 
+      if (status && !silent) {
+        status.textContent = `⚠️ Server ${jobId.substring(0,8)}... is no longer active.`;
+        status.style.color = 'var(--yellow)';
       }
-      currentLiveJobId = null; 
+      currentLiveJobId = null;
       document.getElementById('selectedServerDisplay').textContent = 'None';
-      return; 
+      return;
     }
-    
+
     const data = server.state[unit];
     if (!data) throw new Error(`${unit} data not available`);
 
@@ -368,23 +368,15 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
     const apiFuel = data.EstimatedFuel;
-
     if (!fuelBurnEnabled && !lockedFields.fuel && apiFuel !== null && apiFuel !== undefined) {
         if (apiFuel === 100 && currentFuelVal < 50) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
             if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
-        } 
-        else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
+        } else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
             fuelInput.value = apiFuel.toFixed(2);
-            if (status) {
-                status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`;
-                status.style.color = 'var(--accent)'; 
-            }
+            if (status) { status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`; status.style.color = 'var(--accent)'; }
         } else {
-            if (status && status.textContent.includes('Synced Fuel to API')) {
-                status.textContent = '';
-                status.style.color = 'var(--muted)';
-            }
+            if (status && status.textContent.includes('Synced Fuel to API')) { status.textContent = ''; status.style.color = 'var(--muted)'; }
         }
     }
 
@@ -397,21 +389,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (unit === 'Unit2' && rtpNow != null && aprmNow != null) {
         const diff = Math.abs(aprmNow - rtpNow);
         if (diff > 1.5) {
-          calib.style.display = 'block';
-          calib.style.background = 'rgba(240,180,41,0.15)';
-          calib.style.color = 'var(--yellow)';
-          calib.style.borderColor = 'var(--yellow)';
+          calib.style.display = 'block'; calib.style.background = 'rgba(240,180,41,0.15)'; calib.style.color = 'var(--yellow)'; calib.style.borderColor = 'var(--yellow)';
           calib.innerHTML = `⚠️ APRM gauge is <b>${diff.toFixed(2)}%</b> off from RTP.<br>Turn the <b>Adj. APRM Offset</b> knob to match RTP — using RTP (${rtpNow.toFixed(3)}%) for burn & physics.`;
         } else {
-          calib.style.display = 'block';
-          calib.style.background = 'rgba(62,207,142,0.12)';
-          calib.style.color = 'var(--green)';
-          calib.style.borderColor = 'var(--green)';
+          calib.style.display = 'block'; calib.style.background = 'rgba(62,207,142,0.12)'; calib.style.color = 'var(--green)'; calib.style.borderColor = 'var(--green)';
           calib.innerHTML = `✅ APRM calibrated to RTP (Δ ${diff.toFixed(2)}%). Using RTP (${rtpNow.toFixed(3)}%) for burn & physics.`;
         }
-      } else {
-        calib.style.display = 'none';
-      }
+      } else { calib.style.display = 'none'; }
     }
 
     const missingFields = [];
@@ -428,39 +412,20 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ V71: self-circ X-axis = natural core flow, not pump recirc
-    if (document.getElementById('reactorType').value === 'Self-Circulating') {
-      const naturalFlow = 
-        data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
-        data['Natural Circulation'] ?? currentRecirc1;
-        
-      if (naturalFlow != null && !isNaN(naturalFlow)) {
-        document.getElementById('recirc').value = naturalFlow;
-      }
-    }
-
-    // ✅ SIMPLE TYPE DETECTION
+    // ✅ SIMPLE TYPE DETECTION  (runs FIRST so reactorType is current)
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
       let detectedType = 'Classic';
-
-      if (override !== 'Auto') {
-        detectedType = override;
-      } else {
-        if (isScrammed || isLowPower) {
-          detectedType = 'Classic';
-        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
-          detectedType = 'Self-Circulating';
-        } else {
-          detectedType = 'Classic';
-        }
+      if (override !== 'Auto') { detectedType = override; }
+      else {
+        if (isScrammed || isLowPower) detectedType = 'Classic';
+        else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) detectedType = 'Self-Circulating';
+        else detectedType = 'Classic';
       }
-
       document.getElementById('reactorType').value = detectedType;
       if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
-      
       const typeEl = document.getElementById('liveDetectedType');
       if (typeEl) {
         const suffix = override !== 'Auto' ? ' (Forced)' : '';
@@ -470,7 +435,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         else if (detectedType === 'ABWR') typeEl.style.color = 'var(--green)';
         else typeEl.style.color = 'var(--accent)';
       }
-      
       const behEl = document.getElementById('liveBehaviorText');
       if (behEl) behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
     } else {
@@ -478,26 +442,35 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (behEl) behEl.textContent = 'Detection Paused';
     }
 
+    // ✅ V71: self-circ X-axis = natural core flow (NOW AFTER detection, reads correct type)
+    if (document.getElementById('reactorType').value === 'Self-Circulating') {
+      const naturalFlow =
+        data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ??
+        data['Natural Circulation'] ?? currentRecirc1;
+      if (naturalFlow != null && !isNaN(naturalFlow)) {
+        document.getElementById('recirc').value = naturalFlow;
+      }
+    }
+
+    // ✅ SAFETY: never let recirc be empty/NaN before snapshot (prevents "—")
+    const recircInput = document.getElementById('recirc');
+    if (recircInput.value === '' || isNaN(parseFloat(recircInput.value))) {
+      recircInput.value = (currentRecirc1 != null ? currentRecirc1 : 0);
+    }
+
     // ✅ SHOW HANDS-OFF STATUS TEXT
     const statusEl = document.getElementById('reactorStatusText');
     if (statusEl) {
-      if (isReactorTouched) { 
-        statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable'; 
-        statusEl.style.color = 'var(--yellow)'; 
-        statusEl.style.borderColor = 'var(--yellow)';
-      } else { 
-        statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; 
-        statusEl.style.color = 'var(--green)'; 
-        statusEl.style.borderColor = 'var(--green)'; 
-      }
+      if (isReactorTouched) { statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable'; statusEl.style.color = 'var(--yellow)'; statusEl.style.borderColor = 'var(--yellow)'; }
+      else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
       statusEl.style.display = 'block';
     }
 
     // ✅ ALWAYS CALCULATE SNAPSHOT & RENDER MAPS
-    if (typeof updatePreviews === 'function') updatePreviews(); 
-    isLiveRefresh = true; 
-    if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
-    isLiveRefresh = false; 
+    if (typeof updatePreviews === 'function') updatePreviews();
+    isLiveRefresh = true;
+    if (typeof calculateSnapshot === 'function') calculateSnapshot();
+    isLiveRefresh = false;
 
     if (dynamicSimRunning) { simIodine = (data.Iodine * 100) / 100.0; simXenon = (data.Xenon * 100) / 100.0; }
     else if (staticTransientActive) { if (typeof reRunStaticTransient === 'function') reRunStaticTransient(); }
@@ -505,7 +478,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     lastUpdatedAt = Date.now();
     document.getElementById('selectedServerDisplay').textContent = jobId;
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
-    
+
   } catch (error) {
     console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
