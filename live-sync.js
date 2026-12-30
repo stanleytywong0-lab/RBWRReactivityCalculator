@@ -4,7 +4,7 @@
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 // NOTE: All shared state variables (FUEL_BURN_MAP, lockedFields, simStep, etc.) 
-// are now declared in ui-and-sim.js. Do not redeclare them here.
+// are declared in ui-and-sim.js. Do not redeclare them here.
 
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
@@ -113,7 +113,7 @@ function updateFuelBurnMultiplier(apiValue) {
 }
 
 // ══════════════════════════════════════════════
-// BEHAVIORAL ANALYSIS
+// BEHAVIORAL ANALYSIS (Data Collection Only)
 // ══════════════════════════════════════════════
 function recordAndAnalyzeBehavior(data) {
   const now = Date.now();
@@ -154,11 +154,10 @@ function recordAndAnalyzeBehavior(data) {
   const rodDelta = (p.rod != null && c.rod != null) ? Math.abs(c.rod - p.rod) : 0;
   const recDelta = (p.r1 != null && c.r1 != null ? Math.abs(c.r1 - p.r1) : 0) + (p.r2 != null && c.r2 != null ? Math.abs(c.r2 - p.r2) : 0);
   const perturbed = rodDelta > 0.1 || recDelta > 0.5;
-  if (isAcceleratingDrop) { behaviorVerdict = '📉 Accelerating Drop → Self-Circulating'; behaviorConfidence = 85; }
-  else if (flips >= 2 && amp > 1.0) { behaviorVerdict = '🌀 Oscillating → Self-Circulating'; behaviorConfidence = 80; }
-  else if (perturbed && flips <= 1 && amp < 0.6) { behaviorVerdict = '📉 Settling → Stable/Classic'; behaviorConfidence = 65; }
-  else if (flips === 0 && rates.length >= 3 && Math.abs(rates[rates.length-1]) > Math.abs(rates[0]) * 1.6 && rates.every(r => Math.abs(r) > floor) && (rates[rates.length-1] > 0) === (rates[0] > 0)) { behaviorVerdict = '🚀 Runaway → RBMK'; behaviorConfidence = 55; }
-  else { behaviorVerdict = 'Steady (no perturbation yet)'; behaviorConfidence = 0; }
+  if (isAcceleratingDrop) { behaviorVerdict = '📉 Accelerating Drop'; behaviorConfidence = 85; }
+  else if (flips >= 2 && amp > 1.0) { behaviorVerdict = '🌀 Oscillating'; behaviorConfidence = 80; }
+  else if (perturbed && flips <= 1 && amp < 0.6) { behaviorVerdict = '📉 Settling'; behaviorConfidence = 65; }
+  else { behaviorVerdict = 'Steady'; behaviorConfidence = 0; }
 }
 
 // ══════════════════════════════════════════════
@@ -413,32 +412,32 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ NEW: Physics-based Reactor Type Detection
+    // ✅ NEW: API Field & Physics-based Reactor Type Detection
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
       let detectedType = 'Classic';
 
+      // 100% Accurate RBMK Detection via API Fields (Drum Level, Steam Quality, Overheating)
+      const isRBMK = (
+        data["Drum Level"] !== undefined ||
+        data["DrumLevel"] !== undefined ||
+        data["Steam Quality"] !== undefined ||
+        data["Overheating"] !== undefined
+      );
+
       if (override !== 'Auto') {
         detectedType = override;
       } else {
         if (isScrammed || isLowPower) {
           detectedType = 'Classic';
+        } else if (isRBMK) {
+          detectedType = 'RBMK';
+        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
+          detectedType = 'Self-Circulating';
         } else {
-          // 1. Self-Circulating: APRM > 10% but Recirc pumps are 0%
-          if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
-            detectedType = 'Self-Circulating';
-          }
-          // 2. RBMK: High power (>20%) with low recirculation (<50%). 
-          //    A BWR would have massive voids and drop power here. If it's stable, it's RBMK.
-          else if (data.APRM > 20 && currentRecirc1 < 50) {
-            detectedType = 'RBMK';
-          }
-          // 3. Default to Classic
-          else {
-            detectedType = 'Classic';
-          }
+          detectedType = 'Classic';
         }
       }
 
@@ -456,16 +455,23 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       }
       
       const behEl = document.getElementById('liveBehaviorText');
-      if (behEl) behEl.textContent = 'Type Detection: Physics-Based (No Rate Analysis)';
+      if (behEl) behEl.textContent = `Type Detection: API Fields & Physics`;
     } else {
       const behEl = document.getElementById('liveBehaviorText');
       if (behEl) behEl.textContent = 'Detection Paused';
     }
 
+    // ✅ REMOVED: "Hands-Off" status text. Only show warning if operator is active.
     const statusEl = document.getElementById('reactorStatusText');
     if (statusEl) {
-      if (isReactorTouched) { statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable'; statusEl.style.color = 'var(--yellow)'; statusEl.style.borderColor = 'var(--yellow)'; }
-      else { statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green)'; }
+      if (isReactorTouched) { 
+        statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable'; 
+        statusEl.style.color = 'var(--yellow)'; 
+        statusEl.style.borderColor = 'var(--yellow)';
+        statusEl.style.display = 'block';
+      } else { 
+        statusEl.style.display = 'none'; 
+      }
     }
 
     if (!fuelBurnEnabled) { 
