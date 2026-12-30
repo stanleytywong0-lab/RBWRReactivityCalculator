@@ -665,23 +665,17 @@ function renderSelfCircMap(P, F, period, level, fwt, phf) {
 // V71: ABWR POWER-FLOW MAP
 // ══════════════════════════════════════════════
 function getABWRZone(P, F) {
-  // Hard power limits
+  if (P < 3)  return { name:'SHUTDOWN / LOW POWER', color:'var(--muted)', advice:'Core essentially dead (<3%). Not on the operating envelope.' };
   if (P >= 125) return { name:'SCRAM IMMINENT', color:'var(--red)', advice:'≥125% — auto trip.' };
   if (P > 108)  return { name:'HI POWER', color:'var(--red)', advice:'>108% — reduce power now.' };
-
-  // Restricted boxes (check before envelope lines so they take priority)
-  if (F >= 30 && F <= 40 && P >= 30 && P <= 55)
-    return { name:'NO OPS ZONE', color:'var(--red)', advice:'⛔ Restricted. Move flow out of 30–40% at this power.' };
-  if (F >= 40 && F <= 45 && P >= 30 && P <= 65)
-    return { name:'SURVEILLANCE', color:'var(--orange)', advice:'⚠️ Surveillance band. Monitor closely.' };
-
-  // MELLLA / instability: left of the SCRAM/MELLLA line (F 25→80 maps to P 55→118)
-  if (F >= 25) {
-    const mellaP = 55 + (63/55) * (F - 25);   // line slope from image
-    if (P > mellaP) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Too little flow for this power — boiling instability. Raise flow or cut power.' };
-  } else if (P > 55) {
-    return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Very low flow at high power — unstable.' };
-  }
+  if (F >= 30 && F <= 40 && P >= 30 && P <= 55) return { name:'NO OPS ZONE', color:'var(--red)', advice:'⛔ Restricted. Move flow out of 30–40% at this power.' };
+  if (F >= 40 && F <= 50 && P >= 30 && P <= 65) return { name:'SURVEILLANCE', color:'var(--orange)', advice:'⚠️ Surveillance band. Monitor closely.' };
+  if (F >= 25) { const mellaP = 55 + (63/55) * (F - 25); if (P > mellaP) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Too little flow for this power — boiling instability. Raise flow or cut power.' }; }
+  else if (P > 55) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Very low flow at high power — unstable.' };
+  if (F >= 75) { const cavP = 20 + (18/35) * (F - 75); if (P < cavP) return { name:'CAVITATION RISK', color:'var(--red)', advice:'⚠️ Too much flow for this power — pump cavitation/wear. Reduce flow or raise power.' }; }
+  if (F >= 45 && F <= 84) return { name:'BEP (Best Efficiency)', color:'var(--green)', advice:'✅ Optimal flow 45–84% — best fuel efficiency.' };
+  return { name:'NORMAL OPERATION', color:'var(--accent)', advice:'Within safe operating limits.' };
+}
 
   // CAVITATION: below the bottom-right line (F 75→110 maps to P 20→38)
   if (F >= 75) {
