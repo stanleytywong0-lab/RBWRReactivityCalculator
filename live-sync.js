@@ -359,14 +359,15 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
 
-    // ✅ SIMPLE FUEL UPDATE (No fancy status messages)
-    const fuelInput = document.getElementById('fuel');
-    if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        if (data.EstimatedFuel === 100 && parseFloat(fuelInput.value) < 50) {
-            console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
-        } else {
-            fuelInput.value = data.EstimatedFuel.toFixed(2);
-        }
+    // ✅ V71: self-circ X-axis = natural core flow, not pump recirc
+    if (document.getElementById('reactorType').value === 'Self-Circulating') {
+      const naturalFlow = 
+        data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
+        data['Natural Circulation'] ?? currentRecirc1;
+        
+      if (naturalFlow != null && !isNaN(naturalFlow)) {
+        document.getElementById('recirc').value = naturalFlow;
+      }
     }
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
