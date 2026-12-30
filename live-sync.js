@@ -302,7 +302,7 @@ function loadSelectedServer() {
 }
 
 // ══════════════════════════════════════════════
-// CORE LOAD STATE (WITH BULLETPROOF RECIRC FIX)
+// CORE LOAD STATE (V71 UPDATED)
 // ══════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
@@ -376,27 +376,30 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
 
-    // ✅ V71 BULLETPROOF RECIRC: ALWAYS write a valid number to prevent "-" bug
+    // ✅ V71 CORE FLOW (2-point fit: 0.40*APRM + 1.35*Rods)
     const recircInput = document.getElementById('recirc');
-    const r1 = data.Recirc1;
-    const estNext = parseFloat(data['estimated_next_recirc']);
-    const rods = parseFloat(data['Avg. Rod']) || 0;
-    let finalRecirc = 0; // Default fallback
-
-    if (r1 !== null && r1 !== undefined && r1 > 0) {
-        // Pumps running (Classic/Stable/RBMK)
-        finalRecirc = r1;
-    } else if (!isNaN(estNext)) {
-        // V71 Self-Circ: reverse-engineer natural core flow
-        finalRecirc = Math.max(0, Math.min(100, estNext + rods / 3));
-        console.log(`[V71 Core Flow] ${estNext} + (${rods.toFixed(1)}/3) = ${finalRecirc.toFixed(1)}%`);
-    } else if (r1 === 0) {
-        // Pumps explicitly off, no estNext available
-        finalRecirc = 0;
-    }
-
-    // Force-write the value so the input is NEVER empty
+    const aprmForFlow = parseFloat(data.APRM) || 0;
+    const rodsForFlow = parseFloat(data['Avg. Rod']) || 0;
+    let finalRecirc = 0.40 * aprmForFlow + 1.35 * rodsForFlow;
+    finalRecirc = Math.max(0, Math.min(100, finalRecirc));
     recircInput.value = finalRecirc.toFixed(1);
+    console.log(`[V71 Core Flow] 0.40*${aprmForFlow.toFixed(1)} + 1.35*${rodsForFlow.toFixed(1)} = ${finalRecirc.toFixed(1)}%`);
+
+    // ✅ V71: Read Self-Circ specific fields for the Operating Map
+    if (data.ReactorLevel !== null && data.ReactorLevel !== undefined) {
+        const lvlInput = document.getElementById('level');
+        if (lvlInput) lvlInput.value = parseFloat(data.ReactorLevel).toFixed(2);
+    }
+    const fwtVal = data.FeedwaterTemp ?? data.FWTemp ?? data['Feedwater Temp'];
+    if (fwtVal !== null && fwtVal !== undefined) {
+        const fwtInput = document.getElementById('fwt');
+        if (fwtInput) fwtInput.value = parseFloat(fwtVal).toFixed(1);
+    }
+    const phfVal = data.PreHeaterFlow ?? data.PHF ?? data['Pre-Heater Flow'];
+    if (phfVal !== null && phfVal !== undefined) {
+        const phfInput = document.getElementById('preheater');
+        if (phfInput) phfInput.value = parseFloat(phfVal).toFixed(1);
+    }
 
     const calib = document.getElementById('calibWarning');
     if (calib) {
@@ -447,7 +450,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         if (isScrammed || isLowPower) {
           detectedType = 'Classic';
         } 
-        // ✅ FIXED: Check for 0 OR null for recirc pumps
         else if (data.APRM > 10 && (currentRecirc1 === 0 || currentRecirc1 == null) && (currentRecirc2 === 0 || currentRecirc2 == null)) {
           detectedType = 'Self-Circulating';
         } else {
@@ -475,22 +477,20 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (behEl) behEl.textContent = 'Detection Paused';
     }
 
-    // ✅ SHOW HANDS-OFF STATUS TEXT
+    // ✅ STATUS TEXT (Removed Hands-Off line)
     const statusEl = document.getElementById('reactorStatusText');
     if (statusEl) {
       if (isReactorTouched) { 
         statusEl.textContent = '⚠️ Operator Active (Inputs Changing) - Rate Unstable'; 
         statusEl.style.color = 'var(--yellow)'; 
         statusEl.style.borderColor = 'var(--yellow)';
+        statusEl.style.display = 'block';
       } else { 
-        statusEl.textContent = `✅ Hands-Off (Pure Physics) - Rate: ${purePhysicsAPRMRate > 0 ? '+' : ''}${purePhysicsAPRMRate.toFixed(4)}%/s`; 
-        statusEl.style.color = 'var(--green)'; 
-        statusEl.style.borderColor = 'var(--green)'; 
+        statusEl.style.display = 'none'; 
       }
-      statusEl.style.display = 'block';
     }
 
-    // ✅ ALWAYS CALCULATE SNAPSHOT (Fixes the "-" issue on Auto page)
+    // ✅ ALWAYS CALCULATE SNAPSHOT
     if (typeof updatePreviews === 'function') updatePreviews(); 
     isLiveRefresh = true; 
     if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
