@@ -1108,21 +1108,26 @@ window.isBetaMode = isBetaMode;
 function applyBetaUI() {
     if (isBetaMode) {
         console.log('🧪 V71 Beta Mode is ACTIVE via URL parameter.');
-        document.body.classList.add('beta-mode'); // Useful for CSS styling
+        document.body.classList.add('beta-mode');
 
-        // 1. Swap Dropdown Options (Stable -> ABWR)
-        const typeSelect = document.getElementById('reactorType');
-        if (typeSelect) {
-            const options = typeSelect.options;
+        // ✅ Helper function to easily swap dropdown options
+        const swapDropdown = (id, oldVal, newVal, newText) => {
+            const select = document.getElementById(id);
+            if (!select) return;
+            const options = select.options;
             for (let i = 0; i < options.length; i++) {
-                if (options[i].value === 'Stable') {
-                    options[i].value = 'ABWR';
-                    options[i].text = 'ABWR (V71 Beta)';
+                if (options[i].value === oldVal) {
+                    options[i].value = newVal;
+                    options[i].text = newText;
                     break;
                 }
             }
-            if (typeSelect.value === 'Stable') typeSelect.value = 'ABWR';
-        }
+            if (select.value === oldVal) select.value = newVal;
+        };
+
+        // 1. Swap "Stable" to "ABWR" in BOTH Manual and Auto dropdowns
+        swapDropdown('reactorType', 'Stable', 'ABWR', 'ABWR (V71 Beta)');
+        swapDropdown('autoTypeOverride', 'Stable', 'ABWR', 'ABWR (V71 Beta)');
 
         // 2. Swap HTML Text based on data attributes
         document.querySelectorAll('[data-beta-text]').forEach(el => {
@@ -1136,19 +1141,24 @@ function applyBetaUI() {
     } else {
         document.body.classList.remove('beta-mode');
 
-        // Revert Dropdown Options
-        const typeSelect = document.getElementById('reactorType');
-        if (typeSelect) {
-            const options = typeSelect.options;
+        // ✅ Helper function to revert dropdown options
+        const revertDropdown = (id, oldVal, newVal, newText) => {
+            const select = document.getElementById(id);
+            if (!select) return;
+            const options = select.options;
             for (let i = 0; i < options.length; i++) {
-                if (options[i].value === 'ABWR') {
-                    options[i].value = 'Stable';
-                    options[i].text = 'Stable';
+                if (options[i].value === oldVal) {
+                    options[i].value = newVal;
+                    options[i].text = newText;
                     break;
                 }
             }
-            if (typeSelect.value === 'ABWR') typeSelect.value = 'Stable';
-        }
+            if (select.value === oldVal) select.value = newVal;
+        };
+
+        // Revert "ABWR" back to "Stable" in BOTH dropdowns
+        revertDropdown('reactorType', 'ABWR', 'Stable', 'Stable');
+        revertDropdown('autoTypeOverride', 'ABWR', 'Stable', 'Stable');
 
         // Revert HTML Text
         document.querySelectorAll('[data-stable-text]').forEach(el => {
