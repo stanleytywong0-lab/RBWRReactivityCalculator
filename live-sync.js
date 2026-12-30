@@ -413,27 +413,38 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
+    // ✅ NEW: Physics-based Reactor Type Detection
     if (typeDetectionEnabled) {
-      recordAndAnalyzeBehavior(data);
-      const recirc1 = data.Recirc1 || 0;
-      const recirc2 = data.Recirc2 || 0;
-      const nextRecirc = data.estimated_next_recirc;
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
       const isLowPower = data.APRM < 5;
       let detectedType = 'Classic';
-      if (override !== 'Auto') { detectedType = override; }
-      else {
-        if (isScrammed || isLowPower) { detectedType = 'Classic'; }
-        else {
-          if (nextRecirc !== undefined && nextRecirc === 0 && recirc1 === 0) detectedType = 'Self-Circulating';
-          else if (recirc1 === 0 && recirc2 === 0) detectedType = 'Self-Circulating';
-          else detectedType = 'Classic';
-          if (behaviorVerdict.includes('Self-Circulating') && behaviorConfidence >= 60) detectedType = 'Self-Circulating';
+
+      if (override !== 'Auto') {
+        detectedType = override;
+      } else {
+        if (isScrammed || isLowPower) {
+          detectedType = 'Classic';
+        } else {
+          // 1. Self-Circulating: APRM > 10% but Recirc pumps are 0%
+          if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
+            detectedType = 'Self-Circulating';
+          }
+          // 2. RBMK: High power (>20%) with low recirculation (<50%). 
+          //    A BWR would have massive voids and drop power here. If it's stable, it's RBMK.
+          else if (data.APRM > 20 && currentRecirc1 < 50) {
+            detectedType = 'RBMK';
+          }
+          // 3. Default to Classic
+          else {
+            detectedType = 'Classic';
+          }
         }
       }
+
       document.getElementById('reactorType').value = detectedType;
       if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
+      
       const typeEl = document.getElementById('liveDetectedType');
       if (typeEl) {
         const suffix = override !== 'Auto' ? ' (Forced)' : '';
@@ -443,11 +454,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
         else typeEl.style.color = 'var(--accent)';
       }
+      
       const behEl = document.getElementById('liveBehaviorText');
-      if (behEl) {
-        behEl.textContent = behaviorVerdict + (behaviorConfidence ? `  (${behaviorConfidence}%)` : '');
-        behEl.style.color = behaviorVerdict.includes('Self-Circ') ? 'var(--yellow)' : behaviorVerdict.includes('RBMK') ? 'var(--red)' : behaviorVerdict.includes('Stable') ? 'var(--green)' : 'var(--muted)';
-      }
+      if (behEl) behEl.textContent = 'Type Detection: Physics-Based (No Rate Analysis)';
     } else {
       const behEl = document.getElementById('liveBehaviorText');
       if (behEl) behEl.textContent = 'Detection Paused';
