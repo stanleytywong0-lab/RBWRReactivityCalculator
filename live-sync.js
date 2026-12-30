@@ -1,5 +1,5 @@
-// ══════════════════════════════════════════════
-// API CONFIGURATION & GLOBAL STATE
+// ═════════════════════════════════════════════
+// API CONFIGURATION
 // ══════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
