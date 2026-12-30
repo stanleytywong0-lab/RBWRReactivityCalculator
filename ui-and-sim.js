@@ -57,68 +57,62 @@ let allFetchedServers = [];
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
-  const manualSection = document.getElementById('manualInputSection');
-  const autoSection = document.getElementById('autoInputSection');
-  const btnManual = document.getElementById('btnManual');
-  const btnAuto = document.getElementById('btnAuto');
-  const manualBurnBtn = document.getElementById('manualFuelBurnBtn');
-  const manualDynDisplay = document.getElementById('manualDynamicFuelDisplay');
-  const manualBurnInfo = document.getElementById('manualFuelBurnInfo');
-  const manualBurnSpeed = document.getElementById('manualBurnSpeed');
-  const autoBurnBtn = document.getElementById('fuelBurnBtn');
-  const autoDynDisplay = document.getElementById('dynamicFuelDisplay');
-  const autoBurnInfo = document.getElementById('fuelBurnInfo');
-  const autoBurnSpeed = document.getElementById('autoBurnSpeed');
+  // ✅ Safe helper: Only changes style if the element actually exists in HTML
+  const safeStyle = (id, prop, value) => {
+    const el = document.getElementById(id);
+    if (el) el.style[prop] = value;
+  };
 
   if (mode === 'manual') {
-    manualSection.style.display = 'block';
-    autoSection.style.display = 'none';
-    btnManual.style.background = 'var(--accent)';
-    btnManual.style.color = 'white';
-    btnAuto.style.background = 'var(--panel-2)';
-    btnAuto.style.color = 'var(--text)';
+    safeStyle('manualInputSection', 'display', 'block');
+    safeStyle('autoInputSection', 'display', 'none');
+    safeStyle('btnManual', 'background', 'var(--accent)');
+    safeStyle('btnManual', 'color', 'white');
+    safeStyle('btnAuto', 'background', 'var(--panel-2)');
+    safeStyle('btnAuto', 'color', 'var(--text)');
     
-    // ✅ FORCE SHOW Snapshot Panel in Manual Mode
-    document.getElementById('snapshotPanel').style.display = 'block';
+    // Try multiple common IDs for the snapshot panel to ensure it shows
+    const snapPanel = document.getElementById('snapshotPanel') || document.getElementById('snapshot-results') || document.getElementById('results-container');
+    if (snapPanel) snapPanel.style.display = 'block';
+
+    safeStyle('manualFuelBurnBtn', 'display', 'inline-block');
+    safeStyle('manualDynamicFuelDisplay', 'display', 'inline-block');
+    safeStyle('manualFuelBurnInfo', 'display', 'inline-block');
+    safeStyle('manualBurnSpeed', 'display', 'inline-block');
     
-    if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
-    if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
-    if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
-    if (manualBurnSpeed) manualBurnSpeed.style.display = 'inline-block';
+    safeStyle('fuelBurnBtn', 'display', 'none');
+    safeStyle('dynamicFuelDisplay', 'display', 'none');
+    safeStyle('fuelBurnInfo', 'display', 'none');
+    safeStyle('autoBurnSpeed', 'display', 'none');
     
-    if (autoBurnBtn) autoBurnBtn.style.display = 'none';
-    if (autoDynDisplay) autoDynDisplay.style.display = 'none';
-    if (autoBurnInfo) autoBurnInfo.style.display = 'none';
-    if (autoBurnSpeed) autoBurnSpeed.style.display = 'none';
-    
-    stopLiveUpdates();
+    if (typeof stopLiveUpdates === 'function') stopLiveUpdates();
   } else {
-    manualSection.style.display = 'none';
-    autoSection.style.display = 'block';
-    btnAuto.style.background = 'var(--accent)';
-    btnAuto.style.color = 'white';
-    btnManual.style.background = 'var(--panel-2)';
-    btnManual.style.color = 'var(--text)';
+    safeStyle('manualInputSection', 'display', 'none');
+    safeStyle('autoInputSection', 'display', 'block');
+    safeStyle('btnAuto', 'background', 'var(--accent)');
+    safeStyle('btnAuto', 'color', 'white');
+    safeStyle('btnManual', 'background', 'var(--panel-2)');
+    safeStyle('btnManual', 'color', 'var(--text)');
     
-    // ✅ FORCE HIDE Snapshot Panel in Auto Mode (prevents the empty '—' from showing)
-    document.getElementById('snapshot-results').style.display = 'block'; // In manual mode
-    document.getElementById('snapshot-results').style.display = 'block'; // In auto mode (since you want it visible there too)    
+    // Keep panel visible in Auto mode so the number pops out
+    const snapPanel = document.getElementById('snapshotPanel') || document.getElementById('snapshot-results') || document.getElementById('results-container');
+    if (snapPanel) snapPanel.style.display = 'block';
+
+    safeStyle('manualFuelBurnBtn', 'display', 'none');
+    safeStyle('manualDynamicFuelDisplay', 'display', 'none');
+    safeStyle('manualFuelBurnInfo', 'display', 'none');
+    safeStyle('manualBurnSpeed', 'display', 'none');
     
-    if (manualBurnBtn) manualBurnBtn.style.display = 'none';
-    if (manualDynDisplay) manualDynDisplay.style.display = 'none';
-    if (manualBurnInfo) manualBurnInfo.style.display = 'none';
-    if (manualBurnSpeed) manualBurnSpeed.style.display = 'none';
-    
-    if (lockedFields.fuel) {
-      if (autoBurnBtn) autoBurnBtn.style.display = 'inline-block';
-      if (autoDynDisplay) autoDynDisplay.style.display = 'inline-block';
-      if (autoBurnInfo) autoBurnInfo.style.display = 'inline-block';
-      if (autoBurnSpeed) autoBurnSpeed.style.display = 'inline-block';
+    if (typeof lockedFields !== 'undefined' && lockedFields.fuel) {
+      safeStyle('fuelBurnBtn', 'display', 'inline-block');
+      safeStyle('dynamicFuelDisplay', 'display', 'inline-block');
+      safeStyle('fuelBurnInfo', 'display', 'inline-block');
+      safeStyle('autoBurnSpeed', 'display', 'inline-block');
     } else {
-      if (autoBurnBtn) autoBurnBtn.style.display = 'none';
-      if (autoDynDisplay) autoDynDisplay.style.display = 'none';
-      if (autoBurnInfo) autoBurnInfo.style.display = 'none';
-      if (autoBurnSpeed) autoBurnSpeed.style.display = 'none';
+      safeStyle('fuelBurnBtn', 'display', 'none');
+      safeStyle('dynamicFuelDisplay', 'display', 'none');
+      safeStyle('fuelBurnInfo', 'display', 'none');
+      safeStyle('autoBurnSpeed', 'display', 'none');
     }
   }
 }
