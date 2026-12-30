@@ -1,6 +1,33 @@
 // ══════════════════════════════════════════════
 // API CONFIGURATION & GLOBAL STATE
 // ══════════════════════════════════════════════
+// ══════════════════════════════════════════════
+// SIMULATION STATE VARIABLES (Shared with ui-and-sim.js)
+// ══════════════════════════════════════════════
+let dynamicSimRunning = false;
+let staticTransientActive = false;
+let stopwatchStopped = false;
+let simStep = 0;
+let simIodine = 0;
+let simXenon = 0;
+let simPowers = [];
+let simInfMode = false;
+let simLabels = [];
+let simIodineData = [];
+let simXenonData = [];
+let simPeriodData = [];
+let simChartI = null;
+let simChartX = null;
+let simChartP = null;
+let isLiveRefresh = false;
+let SNAPSHOT = {};
+let activeCharts = [];
+let currentDynamicSpeed = 1;
+let currentTransientHandsOff = false;
+let currentTransientGameMins = 0;
+let staticTransientGameMins = 0;
+let staticTransientHandsOff = false;
+
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 let liveUpdateInterval = null;
