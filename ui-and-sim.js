@@ -57,7 +57,7 @@ let allFetchedServers = [];
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
-  // ✅ Safe helper: Only changes style if the element actually exists in HTML
+  // ✅ SAFE HELPER: Only changes style if the element actually exists in your HTML
   const safeStyle = (id, prop, value) => {
     const el = document.getElementById(id);
     if (el) el.style[prop] = value;
@@ -71,21 +71,23 @@ function switchInputMode(mode) {
     safeStyle('btnAuto', 'background', 'var(--panel-2)');
     safeStyle('btnAuto', 'color', 'var(--text)');
     
-    // Try multiple common IDs for the snapshot panel to ensure it shows
-    const snapPanel = document.getElementById('snapshotPanel') || document.getElementById('snapshot-results') || document.getElementById('results-container');
-    if (snapPanel) snapPanel.style.display = 'block';
+    // Show the snapshot panel
+    safeStyle('snapshotPanel', 'display', 'block');
 
+    // Manual burn controls
     safeStyle('manualFuelBurnBtn', 'display', 'inline-block');
     safeStyle('manualDynamicFuelDisplay', 'display', 'inline-block');
     safeStyle('manualFuelBurnInfo', 'display', 'inline-block');
     safeStyle('manualBurnSpeed', 'display', 'inline-block');
     
+    // Hide auto burn controls
     safeStyle('fuelBurnBtn', 'display', 'none');
     safeStyle('dynamicFuelDisplay', 'display', 'none');
     safeStyle('fuelBurnInfo', 'display', 'none');
     safeStyle('autoBurnSpeed', 'display', 'none');
     
     if (typeof stopLiveUpdates === 'function') stopLiveUpdates();
+    
   } else {
     safeStyle('manualInputSection', 'display', 'none');
     safeStyle('autoInputSection', 'display', 'block');
@@ -95,14 +97,15 @@ function switchInputMode(mode) {
     safeStyle('btnManual', 'color', 'var(--text)');
     
     // Keep panel visible in Auto mode so the number pops out
-    const snapPanel = document.getElementById('snapshotPanel') || document.getElementById('snapshot-results') || document.getElementById('results-container');
-    if (snapPanel) snapPanel.style.display = 'block';
+    safeStyle('snapshotPanel', 'display', 'block');
 
+    // Hide manual burn controls
     safeStyle('manualFuelBurnBtn', 'display', 'none');
     safeStyle('manualDynamicFuelDisplay', 'display', 'none');
     safeStyle('manualFuelBurnInfo', 'display', 'none');
     safeStyle('manualBurnSpeed', 'display', 'none');
     
+    // Show auto burn controls only if fuel is locked
     if (typeof lockedFields !== 'undefined' && lockedFields.fuel) {
       safeStyle('fuelBurnBtn', 'display', 'inline-block');
       safeStyle('dynamicFuelDisplay', 'display', 'inline-block');
