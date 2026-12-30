@@ -12,7 +12,7 @@ A real-time reactor physics simulator and calculator. Input values manually or s
 
 ## 🚧 Development Status
 * 🟢 **Active Development:** Regular updates and new features.
-* 🟡 **RBMK Type:** Currently under maintenance.
+* 🟡 **RBMK Type:** Currently under maintenance and debugging!
 
 ## 🤝 Credits & Attributions
 Live server data is provided by **[hotment.dev](https://rbwr.hotment.dev)** under the MIT License.
