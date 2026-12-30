@@ -80,6 +80,9 @@ function switchInputMode(mode) {
     btnAuto.style.background = 'var(--panel-2)';
     btnAuto.style.color = 'var(--text)';
     
+    // ✅ SHOW Snapshot Panel in Manual Mode
+    document.getElementById('snapshotPanel').classList.add('visible');
+    
     if (manualBurnBtn) manualBurnBtn.style.display = 'inline-block';
     if (manualDynDisplay) manualDynDisplay.style.display = 'inline-block';
     if (manualBurnInfo) manualBurnInfo.style.display = 'inline-block';
@@ -98,6 +101,9 @@ function switchInputMode(mode) {
     btnAuto.style.color = 'white';
     btnManual.style.background = 'var(--panel-2)';
     btnManual.style.color = 'var(--text)';
+    
+    // ✅ HIDE Snapshot Panel in Auto Mode (prevents it from showing on manual page)
+    document.getElementById('snapshotPanel').classList.remove('visible');
     
     if (manualBurnBtn) manualBurnBtn.style.display = 'none';
     if (manualDynDisplay) manualDynDisplay.style.display = 'none';
