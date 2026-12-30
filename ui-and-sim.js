@@ -522,9 +522,12 @@ function calculateSnapshot() {
   document.getElementById('snapshotImprovements').innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
   document.getElementById('snapshotPanel').classList.add('visible');
 
-  // ✅ V71: render the Self-Circ Operating Map
+  // ✅ V71: render the operating map for the active type
   if (typeof renderSelfCircMap === 'function') {
     renderSelfCircMap(aprm, recirc, SNAPSHOT.period, getVal('level'), getVal('fwt'), getVal('preheater'));
+  }
+  if (typeof renderABWRMap === 'function') {
+    renderABWRMap(aprm, recirc);
   }
 }
 
