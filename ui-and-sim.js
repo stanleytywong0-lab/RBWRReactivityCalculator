@@ -659,6 +659,97 @@ function renderSelfCircMap(P, F, period, level, fwt, phf) {
 }
 
 // ══════════════════════════════════════════════
+// V71: ABWR POWER-FLOW MAP
+// ══════════════════════════════════════════════
+function getABWRZone(P, F) {
+  // Hard power limits
+  if (P >= 125) return { name:'SCRAM IMMINENT', color:'var(--red)', advice:'≥125% — auto trip.' };
+  if (P > 108)  return { name:'HI POWER', color:'var(--red)', advice:'>108% — reduce power now.' };
+
+  // Restricted boxes (check before envelope lines so they take priority)
+  if (F >= 30 && F <= 40 && P >= 30 && P <= 55)
+    return { name:'NO OPS ZONE', color:'var(--red)', advice:'⛔ Restricted. Move flow out of 30–40% at this power.' };
+  if (F >= 40 && F <= 45 && P >= 30 && P <= 65)
+    return { name:'SURVEILLANCE', color:'var(--orange)', advice:'⚠️ Surveillance band. Monitor closely.' };
+
+  // MELLLA / instability: left of the SCRAM/MELLLA line (F 25→80 maps to P 55→118)
+  if (F >= 25) {
+    const mellaP = 55 + (63/55) * (F - 25);   // line slope from image
+    if (P > mellaP) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Too little flow for this power — boiling instability. Raise flow or cut power.' };
+  } else if (P > 55) {
+    return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Very low flow at high power — unstable.' };
+  }
+
+  // CAVITATION: below the bottom-right line (F 75→110 maps to P 20→38)
+  if (F >= 75) {
+    const cavP = 20 + (18/35) * (F - 75);
+    if (P < cavP) return { name:'CAVITATION RISK', color:'var(--red)', advice:'⚠️ Too much flow for this power — pump cavitation/wear. Reduce flow or raise power.' };
+  }
+
+  // BEP (Best Efficiency Point) — fuel-saving band
+  if (F >= 45 && F <= 84)
+    return { name:'BEP (Best Efficiency)', color:'var(--green)', advice:'✅ Optimal flow 45–84% — best fuel efficiency.' };
+
+  return { name:'NORMAL OPERATION', color:'var(--accent)', advice:'Within safe operating limits.' };
+}
+
+function renderABWRMap(P, F) {
+  const card = document.getElementById('abwrMapCard');
+  if (!card) return;
+  const show = document.getElementById('reactorType').value === 'ABWR';
+  card.style.display = show ? 'block' : 'none';
+  if (!show) return;
+
+  const z = getABWRZone(P, F);
+  const st = document.getElementById('abwrStatus');
+  st.textContent = z.name;
+  st.style.color = z.color;
+  st.style.textShadow = `0 0 12px ${z.color}`;
+  document.getElementById('abwrAdvice').textContent = z.advice;
+  const ro = document.getElementById('abwrReadout');
+  if (ro) ro.innerHTML = `PWR ${P.toFixed(1)}% · FLOW ${F.toFixed(1)}%`;
+
+  const padL = 40, padT = 10, padB = 30, padR = 10;
+  const W = 320 - padL - padR, H = 240 - padT - padB;
+  const X = f => padL + (f / 120) * W;
+  const Y = p => padT + (1 - p / 120) * H;
+  const line = (a,b,c,d,co,w,dash='') => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${co}" stroke-width="${w}" ${dash}/>`;
+  const poly = (pts,co,w,fill='none') => `<polyline points="${pts.map(([f,p])=>`${X(f)},${Y(p)}`).join(' ')}" fill="${fill}" stroke="${co}" stroke-width="${w}"/>`;
+  const rect = (x1,y1,x2,y2,co) => `<rect x="${X(x1)}" y="${Y(y2)}" width="${X(x2)-X(x1)}" height="${Y(y1)-Y(y2)}" fill="${co}"/>`;
+
+  let g = '';
+  for (let f=0; f<=120; f+=20) g += line(X(f),Y(0),X(f),Y(120),'#334155',1);
+  for (let p=0; p<=120; p+=20) g += line(X(0),Y(p),X(120),Y(p),'#334155',1);
+
+  // Top limit lines
+  g += line(X(0),Y(125),X(120),Y(125),'var(--red)',1.5,'stroke-dasharray="4 3"');
+  g += line(X(0),Y(108),X(120),Y(108),'var(--red)',1,'stroke-dasharray="2 2"');
+  g += line(X(0),Y(100),X(120),Y(100),'var(--accent)',1);
+
+  // Restricted boxes
+  g += rect(30,30,40,55,'rgba(231,76,60,0.55)');   // NO OPS
+  g += rect(40,30,45,65,'rgba(240,180,41,0.55)');  // SURVEILLANCE
+
+  // MELLLA / SCRAM left boundary
+  g += poly([[25,0],[25,55],[40,75],[80,118]],'var(--red)',2);
+  // Envelope bottom + cavitation boundary
+  g += poly([[25,0],[75,20],[110,38],[115,38]],'var(--red)',2);
+  // Right boundary
+  g += poly([[110,38],[105,75],[100,95],[80,118]],'var(--red)',2);
+
+  // BEP band
+  g += `<rect x="${X(45)}" y="${Y(95)}" width="${X(84)-X(45)}" height="${Y(40)-Y(95)}" fill="rgba(62,207,142,0.12)"/>`;
+  g += `<text x="${X(64)}" y="${Y(45)}" fill="var(--green)" font-size="9" text-anchor="middle">BEP 45-84%</text>`;
+
+  // Current point
+  const cx = X(Math.max(0,Math.min(120,F))), cy = Y(Math.max(0,Math.min(120,P)));
+  g += `<circle cx="${cx}" cy="${cy}" r="6" fill="${z.color}" opacity="0.4"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="3" fill="${z.color}" stroke="#fff" stroke-width="1"/>`;
+
+  card.querySelector('svg').innerHTML = g;
+}
+
+// ══════════════════════════════════════════════
 // TRANSIENT SIMULATION
 // ══════════════════════════════════════════════
 function showTransientPanel() {
