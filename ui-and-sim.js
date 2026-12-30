@@ -55,31 +55,6 @@ const FETCH_COOLDOWN_MS = 2500;
 let allFetchedServers = [];
 
 // ══════════════════════════════════════════════
-// BETA MODE (V71) VIA URL PARAMETER
-// ══════════════════════════════════════════════
-// If the URL ends with ?beta=true, enable V71 physics automatically.
-const urlParams = new URLSearchParams(window.location.search);
-let isBetaMode = urlParams.get('beta') === 'true';
-
-function applyBetaUI() {
-    if (!isBetaMode) return;
-    console.log('🧪 Beta Mode is ACTIVE via URL parameter.');
-    
-    const typeSelect = document.getElementById('reactorType');
-    if (typeSelect) {
-        const options = typeSelect.options;
-        for (let i = 0; i < options.length; i++) {
-            if (options[i].value === 'Stable') {
-                options[i].value = 'ABWR';
-                options[i].text = 'ABWR (V71 Beta)';
-                break;
-            }
-        }
-        if (typeSelect.value === 'Stable') typeSelect.value = 'ABWR';
-    }
-}
-
-// ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
@@ -1118,6 +1093,72 @@ function renderDuration(history, sfAt, snap) {
   }
   html += `</div></div>`;
   return html;
+}
+
+// ══════════════════════════════════════════════
+// BETA MODE (V71) VIA URL PARAMETER
+// ══════════════════════════════════════════════
+// If the URL ends with ?beta=true, enable V71 physics automatically.
+const urlParams = new URLSearchParams(window.location.search);
+let isBetaMode = urlParams.get('beta') === 'true';
+
+// Make it globally accessible for math-engine.js
+window.isBetaMode = isBetaMode; 
+
+function applyBetaUI() {
+    if (isBetaMode) {
+        console.log('🧪 V71 Beta Mode is ACTIVE via URL parameter.');
+        document.body.classList.add('beta-mode'); // Useful for CSS styling
+
+        // 1. Swap Dropdown Options (Stable -> ABWR)
+        const typeSelect = document.getElementById('reactorType');
+        if (typeSelect) {
+            const options = typeSelect.options;
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === 'Stable') {
+                    options[i].value = 'ABWR';
+                    options[i].text = 'ABWR (V71 Beta)';
+                    break;
+                }
+            }
+            if (typeSelect.value === 'Stable') typeSelect.value = 'ABWR';
+        }
+
+        // 2. Swap HTML Text based on data attributes
+        document.querySelectorAll('[data-beta-text]').forEach(el => {
+            el.textContent = el.getAttribute('data-beta-text');
+        });
+
+        // 3. Show/Hide specific HTML sections
+        document.querySelectorAll('.beta-only').forEach(el => el.style.display = 'block');
+        document.querySelectorAll('.stable-only').forEach(el => el.style.display = 'none');
+
+    } else {
+        document.body.classList.remove('beta-mode');
+
+        // Revert Dropdown Options
+        const typeSelect = document.getElementById('reactorType');
+        if (typeSelect) {
+            const options = typeSelect.options;
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === 'ABWR') {
+                    options[i].value = 'Stable';
+                    options[i].text = 'Stable';
+                    break;
+                }
+            }
+            if (typeSelect.value === 'ABWR') typeSelect.value = 'Stable';
+        }
+
+        // Revert HTML Text
+        document.querySelectorAll('[data-stable-text]').forEach(el => {
+            el.textContent = el.getAttribute('data-stable-text');
+        });
+
+        // Revert Show/Hide
+        document.querySelectorAll('.beta-only').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.stable-only').forEach(el => el.style.display = 'block');
+    }
 }
 
 // Apply beta UI on load
