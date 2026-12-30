@@ -459,8 +459,8 @@ function calculateSnapshot() {
 
   warnEl.style.display = 'block';
   if (type === 'ABWR') {
-    warnEl.textContent = "⚙️ ABWR: smaller vessel, faster pressure response, strong high-power self-braking.";
-    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
+    warnEl.textContent = "⚙️ ABWR: smaller vessel, fast pressure response. ⚠️ Reactivity constant UNCALIBRATED for V71 — factor shown is indicative until a flat-APRM snapshot is provided.";
+    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'Classic') {
     warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
