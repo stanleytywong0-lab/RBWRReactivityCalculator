@@ -53,11 +53,12 @@ const FUEL_BURN_SCALE = 0.795 / 0.54;
 let lastFetchTime = 0;
 const FETCH_COOLDOWN_MS = 2500;
 let allFetchedServers = [];
+
 // ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
-  // ✅ SAFE HELPER: Only changes style if the element actually exists in your HTML
+  // ✅ BULLETPROOF HELPER: Only changes style if the element actually exists in your HTML
   const safeStyle = (id, prop, value) => {
     const el = document.getElementById(id);
     if (el) el.style[prop] = value;
@@ -334,11 +335,14 @@ function clearInputs() {
 
 function resetAll() {
   clearInputs();
-  document.getElementById('snapshotPanel').classList.remove('visible');
-  document.getElementById('transientPanel').classList.remove('visible');
-  document.getElementById('transientResults').classList.remove('visible');
-  document.getElementById('transientResults').innerHTML = '';
-  document.getElementById('saveBanner').style.display = 'none';
+  const snapPanel = document.getElementById('snapshotPanel');
+  if (snapPanel) snapPanel.classList.remove('visible');
+  const transPanel = document.getElementById('transientPanel');
+  if (transPanel) transPanel.classList.remove('visible');
+  const transResults = document.getElementById('transientResults');
+  if (transResults) { transResults.classList.remove('visible'); transResults.innerHTML = ''; }
+  const saveBanner = document.getElementById('saveBanner');
+  if (saveBanner) saveBanner.style.display = 'none';
 
   stopLiveUpdates();
   stopFuelBurnSimulation();
@@ -374,8 +378,11 @@ function saveResult() {
     }
   };
   localStorage.setItem('rbwr_save', JSON.stringify(saveData));
-  document.getElementById('saveBanner').style.display = 'block';
-  document.getElementById('saveDateText').textContent = `Saved on: ${saveData.timestamp}`;
+  const saveBanner = document.getElementById('saveBanner');
+  if (saveBanner) {
+    saveBanner.style.display = 'block';
+    document.getElementById('saveDateText').textContent = `Saved on: ${saveData.timestamp}`;
+  }
   alert('Calculation saved to your browser!');
 }
 
@@ -391,26 +398,34 @@ function loadSave() {
   onReactorTypeChange();
   updatePreviews();
   calculateSnapshot();
-  document.getElementById('saveBanner').style.display = 'none';
+  const saveBanner = document.getElementById('saveBanner');
+  if (saveBanner) saveBanner.style.display = 'none';
 }
 
 function deleteSave() {
   localStorage.removeItem('rbwr_save');
-  document.getElementById('saveBanner').style.display = 'none';
+  const saveBanner = document.getElementById('saveBanner');
+  if (saveBanner) saveBanner.style.display = 'none';
 }
 
 function checkSaveOnLoad() {
   const saved = localStorage.getItem('rbwr_save');
   if (saved) {
     const data = JSON.parse(saved);
-    document.getElementById('saveBanner').style.display = 'block';
-    document.getElementById('saveDateText').textContent = `Saved on: ${data.timestamp}`;
+    const saveBanner = document.getElementById('saveBanner');
+    if (saveBanner) {
+      saveBanner.style.display = 'block';
+      document.getElementById('saveDateText').textContent = `Saved on: ${data.timestamp}`;
+    }
   }
 }
 
+// ══════════════════════════════════════════════
+// SNAPSHOT CALCULATION (FIXED)
+// ══════════════════════════════════════════════
 function calculateSnapshot() {
-  // ✅ CRITICAL FIX: DO NOT return early if fuel burn is enabled!
-  // if (fuelBurnEnabled) return;  <-- MAKE SURE THIS LINE IS DELETED
+  // ✅ CRITICAL FIX: Removed "if (fuelBurnEnabled) return;" 
+  // This was secretly blocking the calculation in Auto mode when fuel burn was ON!
 
   hideError();
   const type = document.getElementById('reactorType').value;
@@ -422,7 +437,6 @@ function calculateSnapshot() {
   const xenonPct = getVal('xenon');
   const pressure = getVal('pressure') || 7100;
 
-  // If any input is empty, it will show an error and stop. Check your screen for red text!
   const errs = [
     validateRange(aprm, 0, 150, 'APRM'),
     validateRange(recirc, 0, 100, 'Recirculation'),
@@ -431,12 +445,7 @@ function calculateSnapshot() {
     validateRange(fuel, 0, 100, 'Fuel'),
     validateRange(xenonPct, 0, 100, 'Xenon'),
   ].filter(e => e !== null);
-  
-  if (errs.length) { 
-    showError(errs[0]); 
-    console.warn('Snapshot calculation stopped due to validation error:', errs[0]);
-    return; 
-  }
+  if (errs.length) { showError(errs[0]); return; }
 
   const density = calcWaterDensity(temp);
   const voidCoeff = calcVoidCoeff(aprm, recirc, type);
@@ -460,26 +469,92 @@ function calculateSnapshot() {
                density, voidCoeff, sf, period, cat, rate,
                rodTerm, densityTerm, fuelTerm, xenonTerm };
 
-  // ... (Keep all your existing warning/table/badge code here) ...
   const warnEl = document.getElementById('typeWarning');
+  const rmkRodWarn = document.getElementById('rmkRodWarning');
+  const rmkChecklist = document.getElementById('rmkChecklist');
+
   if (warnEl) warnEl.style.display = 'block';
-  
-  // Update the Big Number
-  const sfValueEl = document.getElementById('sfValue');
-  if (sfValueEl) {
-    const finalText = (sf * 100).toFixed(1) + '%';
-    sfValueEl.textContent = finalText;
-    sfValueEl.style.color = cat.cls === 'critical' ? 'var(--green)' : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
-    console.log('✅ Successfully updated sfValue to:', finalText);
-  } else {
-    console.error('❌ Could not find HTML element with id="sfValue"');
+  if (type === 'Stable') {
+    warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
+    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
+    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
+  } else if (type === 'Classic') {
+    warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
+    warnEl.style.cssText = 'background:rgba(77,166,255,0.15);color:var(--accent);border:1px solid var(--accent);padding:12px;border-radius:6px;font-weight:bold;';
+    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
+  } else if (type === 'Self-Circulating') {
+    warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
+    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
+    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
+  } else if (type === 'RBMK') {
+    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
+    warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);padding:12px;border-radius:6px;font-weight:bold;';
+    rmkChecklist.style.display = 'block';
+    rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
 
-  // Show the panel
+  document.getElementById('factorTable').innerHTML = `
+    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 ${type === 'RBMK' && rods >= 60 && rods <= 80 ? '× 0.4 (Penalty)' : ''} = ${rodTerm.toFixed(4)}</td></tr>
+    <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
+    <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
+    <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
+    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
+    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.406).toFixed(3)}</td></tr>
+    ${type !== 'Classic' ? `<tr><td>Pressure</td><td>${pressure.toFixed(1)} kPa</td></tr>` : ''}
+  `;
+
+  // ✅ UPDATE THE BIG NUMBER (Using your exact HTML ID: sfValue)
+  const sfValueEl = document.getElementById('sfValue');
+  if (sfValueEl) {
+    sfValueEl.textContent = (sf * 100).toFixed(1) + '%';
+    sfValueEl.style.color = cat.cls === 'critical' ? 'var(--green)' : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+  }
+
+  const badge = document.getElementById('statusBadge');
+  if (badge) {
+    badge.className = 'status ' + cat.cls;
+    badge.textContent = `${cat.sym}  ${cat.label}`;
+  }
+
+  const pEl = document.getElementById('periodInfo');
+  if (pEl) {
+    if (isFinite(period) && !isNaN(period)) {
+      const dir = period > 0 ? 'doubling' : 'halving';
+      pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
+    } else if (period === Infinity) {
+      pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
+    } else {
+      pEl.textContent = '';
+    }
+  }
+
+  const rEl = document.getElementById('rateInfo');
+  if (rEl) {
+    if (isFinite(rate)) {
+      const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
+      rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
+    } else {
+      rEl.textContent = '';
+    }
+  }
+
+  const rl = realLifeEstimate(sf);
+  const rlEl = document.getElementById('realLifeInfo');
+  if (rlEl) {
+    if (rl.dir === 'stable') rlEl.textContent = 'Real-life (physics): power is stable.';
+    else rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
+  }
+
+  const improvementsEl = document.getElementById('snapshotImprovements');
+  if (improvementsEl) {
+    improvementsEl.innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
+  }
+  
+  // ✅ FORCE SHOW THE SNAPSHOT PANEL
   const snapPanel = document.getElementById('snapshotPanel');
   if (snapPanel) {
-    snapPanel.style.display = 'block';
     snapPanel.classList.add('visible');
+    snapPanel.style.display = 'block';
   }
 }
 
@@ -488,7 +563,6 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   let html = `<div class="improvement" style="word-break: break-word; overflow: visible;"><h4>Current reactivity: ${(sf*100).toFixed(1)}% of critical</h4>`;
   html += `<div>Gap to critical: <b>${((1 - sf) * 100).toFixed(1)}%</b></div>`;
 
-  // If perfectly critical
   if (Math.abs(sf - 1.0) < 0.02) {
     html += `<div style="color:var(--green);margin-top:6px;">✅ Already critical. Small trims available:</div><ul>`;
     if (recirc > 0 && type === 'RBMK') html += `<li>Recirc ${recirc.toFixed(0)}% → Lower: INCREASES reactivity (Inverse Effect)</li>`;
@@ -504,27 +578,21 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   html += isSubcritical ? `<div style="margin-top:6px;">Reactor is SUBCRITICAL. To raise reactivity:</div>` : `<div style="margin-top:6px;">Reactor is SUPERCRITICAL. To lower reactivity:</div>`;
   html += `<ul>`;
 
-  // ✅ 1. RECIRCULATION LOGIC
   if (type === 'RBMK') {
     if (isSubcritical) {
-      // To raise power in RBMK: LOWER recirculation
       html += `<li><b>1. Recirculation (RBMK):</b> Lowering to 0% gives <b>+${((recirc/100)*1.5*100).toFixed(2)}%</b> reactivity (Inverse Effect)</li>`;
     } else {
-      // To lower power in RBMK: RAISE recirculation
       html += `<li><b>1. Recirculation (RBMK):</b> Raising to 100% lowers reactivity (Inverse Effect)</li>`;
     }
   } else {
-    // BWR types (Classic, Stable, Self-Circulating)
     const sensPerPct = calib * 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * (1 - voidCoeff) / 100;
     if (isSubcritical && recirc < 100) {
       html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 100% gives <b>+${(sensPerPct*(100-recirc)*100).toFixed(2)}%</b> reactivity</li>`;
     } else if (!isSubcritical && recirc > 0) {
-      // ✅ NEW: How to lower power for BWR
       html += `<li><b>1. Recirculation:</b> ${recirc.toFixed(0)}% → 0% lowers reactivity by <b>${(sensPerPct*recirc*100).toFixed(2)}%</b></li>`;
     }
   }
 
-  // ✅ 2. CONTROL RODS LOGIC
   if (type === 'RBMK' && rods >= 60 && rods <= 80) {
     html += `<li><b>2. Control rods (RBMK):</b> ⚠️ You are in the Graphite Displacer Zone (60-80%). Push rods BELOW 60% to lower power safely.</li>`;
   } else {
@@ -532,17 +600,14 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
     if (isSubcritical && rods < 100) {
       html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 100% gives <b>+${(rodSensPerPct * (100 - rods)*100).toFixed(2)}%</b></li>`;
     } else if (!isSubcritical && rods > 0) {
-      // ✅ NEW: How to lower power by inserting rods
       html += `<li><b>2. Control rods:</b> ${rods.toFixed(0)}% → 0% lowers reactivity by <b>${(rodSensPerPct * rods * 100).toFixed(2)}%</b></li>`;
     }
   }
 
-  // ✅ 3. XENON LOGIC
   if (xenon01 > 0 && isSubcritical) {
     const gainFull = calib * 2 * rodTerm * densityTerm * fuelTerm * xenon01 * voidCoeff;
     html += `<li><b>3. Xenon decay:</b> ${(xenon01*100).toFixed(1)}% → 0% gives <b>+${(gainFull*100).toFixed(2)}%</b></li>`;
   } else if (xenon01 < 1.0 && !isSubcritical) {
-    // ✅ NEW: How Xenon buildup will naturally lower power
     const lossFull = calib * 2 * rodTerm * densityTerm * fuelTerm * (1.0 - xenon01) * voidCoeff;
     html += `<li><b>3. Xenon buildup:</b> Waiting for Xenon to reach 100% will naturally lower reactivity by <b>${(lossFull*100).toFixed(2)}%</b></li>`;
   }
@@ -550,18 +615,27 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
   html += `</ul></div>`;
   return html;
 }
+
+// ══════════════════════════════════════════════
+// TRANSIENT SIMULATION
+// ══════════════════════════════════════════════
 function showTransientPanel() {
-  document.getElementById('transientPanel').classList.add('visible');
-  document.getElementById('transientPanel').scrollIntoView({ behavior: 'smooth' });
+  const transPanel = document.getElementById('transientPanel');
+  if (transPanel) {
+    transPanel.classList.add('visible');
+    transPanel.scrollIntoView({ behavior: 'smooth' });
+  }
 }
 function hideTransientPanel() {
-  document.getElementById('transientPanel').classList.remove('visible');
+  const transPanel = document.getElementById('transientPanel');
+  if (transPanel) transPanel.classList.remove('visible');
   staticTransientActive = false;
 }
 
 document.querySelectorAll('input[name="behavior"]').forEach(r => {
   r.addEventListener('change', (e) => {
-    document.getElementById('schedulePanel').style.display = e.target.value === 'intervene' ? 'block' : 'none';
+    const schedulePanel = document.getElementById('schedulePanel');
+    if (schedulePanel) schedulePanel.style.display = e.target.value === 'intervene' ? 'block' : 'none';
     if (e.target.value === 'intervene' && document.querySelectorAll('.schedule-row').length === 0) addScheduleRow();
   });
 });
