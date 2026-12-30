@@ -1,19 +1,41 @@
-# ⚛️ RBWR Reactivity Calculator
+# ⚛️ RBWR Reactivity Calculator & Live Sync
 
-🌐 **Live Website:** [stanleytywong0-lab.github.io/RBWRReactivityCalculator](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/)
-**Beta Website:** [stanleytywong0-lab.github.io/RBWRReactivityCalculator](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/?beta=true)
+A comprehensive, physics-accurate web calculator for the Roblox game **RBWR**. 
+Features real-time API syncing, advanced transient simulations, and smart reactor type detection based on actual game physics.
 
-A real-time reactor physics simulator and calculator. Input values manually or sync live data directly from the game to predict reactivity, xenon poisoning, and fuel burn.
+🔗 **Live Web App:** [https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/)
 
-## ✨ Key Features
-* **Live API Sync:** Fetch real-time server data with automatic reactor type detection.
-* **Transient Simulation:** Graph Iodine, Xenon, and Reactor Period over time.
-* **Fuel Burn Tracking:** Simulate fuel depletion with adjustable speeds (Slow/Normal/Fast).
-* **Dual Modes:** Switch seamlessly between Manual input and Auto (Live) input.
+---
 
-## 🚧 Development Status
-* 🟢 **Active Development:** Regular updates and new features.
-* 🟡 **RBMK Type:** Currently under maintenance and debugging!
+## ✨ Features
 
-## 🤝 Credits & Attributions
-Live server data is provided by **[hotment.dev](https://rbwr.hotment.dev)** under the MIT License.
+### 🔄 Live API Sync & Auto Input
+- Connects directly to the `rbwr.hotment.dev` API to pull real-time server data.
+- **Smart Fuel Guard:** Automatically syncs to the API's "Server Truth" fuel value to ensure 100% accurate reactivity math (bypassing in-game UI rounding).
+- **Unit 1 & Unit 2 Support:** Seamlessly switch between units, automatically handling RTP vs APRM offsets.
+
+### 🧠 Smart Reactor Type Detection
+No need to manually guess the reactor type. The calculator uses a multi-layered detection system:
+1. **API Metadata:** Instantly identifies **RBMK** (via Drum Level/Steam Quality fields) and **Stable** (via missing recirculation data).
+2. **Physics Verification:** Identifies **Self-Circulating** reactors by calculating the theoretical Classic SomeFactors. If the math says it should be dead, but the game is alive, it flags it as Self-Circulating.
+3. **Manual Override:** Force a specific type using the dropdown.
+
+### 📊 Advanced Transient Simulator
+- **Static Mode:** Instantly calculates the end-state of a hands-off or scheduled intervention.
+- **Dynamic Stopwatch:** Real-time simulation with live-updating Iodine, Xenon, and Reactor Period graphs.
+- **Fuel Burn Tracking:** Realistic fuel depletion over time based on power output.
+
+### 📝 Snapshot Results & Improvements
+- Calculates exact **SomeFactors (Reactivity %)**, Reactor Period, and APRM Rate of Change.
+- Provides actionable **Improvement Methods** (e.g., how much reactivity you gain by raising recirculation or waiting for Xenon decay).
+
+---
+
+## 🧪 Beta Mode (Version 71)
+
+Want to test the upcoming **V71 ABWR** and **Natural Circulation** physics before the API officially updates? 
+
+You can activate the Beta Mode by adding `?beta=true` to the end of your URL:
+
+```text
+https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/?beta=true
