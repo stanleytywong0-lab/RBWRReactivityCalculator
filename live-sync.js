@@ -1,18 +1,14 @@
-// ═════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // API CONFIGURATION
 // ══════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
+// NOTE: All shared state variables (FUEL_BURN_MAP, lockedFields, simStep, etc.) 
+// are now declared in ui-and-sim.js. Do not redeclare them here.
+
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
 // ══════════════════════════════════════════════
-const FUEL_BURN_MAP = { 0.36: 0.530, 0.54: 0.795, 0.72: 1.060, 1.0: 1.472 };
-const FUEL_BURN_SCALE = 0.795 / 0.54;
-
-let lastFetchTime = 0;
-const FETCH_COOLDOWN_MS = 2500;
-let allFetchedServers = [];
-
 function updateManualBurnRate() {
   if (fuelBurnEnabled) simulateFuelBurn();
 }
@@ -316,7 +312,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const json = await response.json();
     const server = json.data.servers.find(s => s.jobId === jobId);
     
-    // ✅ Graceful handling: If the server went offline between selection and loading
     if (!server || !server.state) {
       if (status && !silent) { 
         status.textContent = `⚠️ Server ${jobId.substring(0,8)}... is no longer active.`; 
