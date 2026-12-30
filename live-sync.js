@@ -360,15 +360,27 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
 
+    // ✅ SMART API FUEL OVERRIDE
     const fuelInput = document.getElementById('fuel');
     const currentFuelVal = parseFloat(fuelInput.value);
-    if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
-        if (data.EstimatedFuel === 100 && currentFuelVal < 99) {
+    const apiFuel = data.EstimatedFuel;
+
+    if (!fuelBurnEnabled && !lockedFields.fuel && apiFuel !== null && apiFuel !== undefined) {
+        if (apiFuel === 100 && currentFuelVal < 50) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
             if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
+        } 
+        else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
+            fuelInput.value = apiFuel.toFixed(2);
+            if (status) {
+                status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`;
+                status.style.color = 'var(--accent)'; 
+            }
         } else {
-            fuelInput.value = data.EstimatedFuel.toFixed(2);
-            if (status && status.textContent.includes('API glitch detected')) { status.textContent = ''; status.style.color = 'var(--muted)'; }
+            if (status && status.textContent.includes('Synced Fuel to API')) {
+                status.textContent = '';
+                status.style.color = 'var(--muted)';
+            }
         }
     }
 
@@ -412,14 +424,13 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ NEW: API Field & Physics-based Reactor Type Detection
+    // ✅ ULTIMATE: Physics Verification Reactor Type Detection
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
-      const isLowPower = data.APRM < 5;
       let detectedType = 'Classic';
 
-      // 100% Accurate RBMK Detection via API Fields (Drum Level, Steam Quality, Overheating)
+      // 1. 100% Accurate RBMK Detection via API Fields
       const isRBMK = (
         data["Drum Level"] !== undefined ||
         data["DrumLevel"] !== undefined ||
@@ -427,14 +438,47 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         data["Overheating"] !== undefined
       );
 
+      // 2. Stable Detection via Missing Recirculation Data
+      const isStable = (
+        data.Recirc1 === null || data.Recirc1 === undefined ||
+        data.Recirc2 === null || data.Recirc2 === undefined
+      );
+
+      // 3. Physics Verification for Self-Circulating
+      const avgRecirc = ((currentRecirc1 || 0) + (currentRecirc2 || 0)) / 2;
+      const classicDensity = calcWaterDensity(data['Reactor Temp'] || 285);
+      const classicXenon01 = data.Xenon || 0;
+      const classicFuel = (data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) ? data.EstimatedFuel : 100;
+      const classicPressure = data.Pressure || 7100;
+
+      const classicVoidCoeff = calcVoidCoeff(aprmNow, avgRecirc, 'Classic');
+      const theoreticalClassicSf = calcSomeFactors(
+        currentRod || 0,
+        classicDensity,
+        classicFuel,
+        classicXenon01,
+        classicVoidCoeff,
+        'Classic',
+        avgRecirc,
+        classicPressure
+      );
+
+      const isSelfCirculating = (
+        aprmNow > 15 && 
+        avgRecirc < 30 && 
+        theoreticalClassicSf < 0.80 
+      );
+
       if (override !== 'Auto') {
         detectedType = override;
       } else {
-        if (isScrammed || isLowPower) {
-          detectedType = 'Classic';
+        if (isScrammed || aprmNow < 5) {
+          detectedType = 'Classic'; 
         } else if (isRBMK) {
           detectedType = 'RBMK';
-        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
+        } else if (isStable) {
+          detectedType = 'Stable';
+        } else if (isSelfCirculating) {
           detectedType = 'Self-Circulating';
         } else {
           detectedType = 'Classic';
@@ -455,7 +499,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       }
       
       const behEl = document.getElementById('liveBehaviorText');
-      if (behEl) behEl.textContent = `Type Detection: API Fields & Physics`;
+      if (behEl) behEl.textContent = `Type Detection: Physics Verification (Classic SF: ${(theoreticalClassicSf*100).toFixed(1)}%)`;
     } else {
       const behEl = document.getElementById('liveBehaviorText');
       if (behEl) behEl.textContent = 'Detection Paused';
