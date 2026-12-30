@@ -1119,3 +1119,6 @@ function renderDuration(history, sfAt, snap) {
   html += `</div></div>`;
   return html;
 }
+
+// Apply beta UI on load
+applyBetaUI();
