@@ -55,6 +55,31 @@ const FETCH_COOLDOWN_MS = 2500;
 let allFetchedServers = [];
 
 // ══════════════════════════════════════════════
+// BETA MODE (V71) VIA URL PARAMETER
+// ══════════════════════════════════════════════
+// If the URL ends with ?beta=true, enable V71 physics automatically.
+const urlParams = new URLSearchParams(window.location.search);
+let isBetaMode = urlParams.get('beta') === 'true';
+
+function applyBetaUI() {
+    if (!isBetaMode) return;
+    console.log('🧪 Beta Mode is ACTIVE via URL parameter.');
+    
+    const typeSelect = document.getElementById('reactorType');
+    if (typeSelect) {
+        const options = typeSelect.options;
+        for (let i = 0; i < options.length; i++) {
+            if (options[i].value === 'Stable') {
+                options[i].value = 'ABWR';
+                options[i].text = 'ABWR (V71 Beta)';
+                break;
+            }
+        }
+        if (typeSelect.value === 'Stable') typeSelect.value = 'ABWR';
+    }
+}
+
+// ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
 function switchInputMode(mode) {
