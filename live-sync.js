@@ -301,6 +301,9 @@ function loadSelectedServer() {
   loadServerState(currentLiveJobId, currentLiveUnit);
 }
 
+// ══════════════════════════════════════════════
+// CORE LOAD STATE (WITH BULLETPROOF RECIRC FIX)
+// ══════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
@@ -360,43 +363,40 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
 
-    // ✅ SMART API FUEL OVERRIDE
+    // ✅ SIMPLE FUEL UPDATE
     const fuelInput = document.getElementById('fuel');
-    const currentFuelVal = parseFloat(fuelInput.value);
-    const apiFuel = data.EstimatedFuel;
-    if (!fuelBurnEnabled && !lockedFields.fuel && apiFuel !== null && apiFuel !== undefined) {
-        if (apiFuel === 100 && currentFuelVal < 50) {
+    if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
+        if (data.EstimatedFuel === 100 && parseFloat(fuelInput.value) < 50) {
             console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
-            if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
-        } else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
-            fuelInput.value = apiFuel.toFixed(2);
-            if (status) { status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`; status.style.color = 'var(--accent)'; }
         } else {
-            if (status && status.textContent.includes('Synced Fuel to API')) { status.textContent = ''; status.style.color = 'var(--muted)'; }
+            fuelInput.value = data.EstimatedFuel.toFixed(2);
         }
     }
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
 
-    // ✅ V71 SAFE RECIRC: never leave a stale value when pumps are off
+    // ✅ V71 BULLETPROOF RECIRC: ALWAYS write a valid number to prevent "-" bug
     const recircInput = document.getElementById('recirc');
     const r1 = data.Recirc1;
     const estNext = parseFloat(data['estimated_next_recirc']);
     const rods = parseFloat(data['Avg. Rod']) || 0;
+    let finalRecirc = 0; // Default fallback
 
     if (r1 !== null && r1 !== undefined && r1 > 0) {
-        // Real pump speed (Classic / Stable / RBMK with pumps running)
-        recircInput.value = r1.toFixed(1);
+        // Pumps running (Classic/Stable/RBMK)
+        finalRecirc = r1;
     } else if (!isNaN(estNext)) {
-        // V71 self-circ: pumps off -> reverse-engineered natural core flow
-        let coreFlow = estNext + rods / 3;
-        coreFlow = Math.max(0, Math.min(100, coreFlow));   // clamp, no overflow
-        recircInput.value = coreFlow.toFixed(1);
-        console.log(`[V71 Core Flow] est ${estNext} + rods(${rods.toFixed(1)}/3) = ${coreFlow.toFixed(1)}%`);
-    } else {
-        recircInput.value = '0';   // hard reset so the box is NEVER stale
+        // V71 Self-Circ: reverse-engineer natural core flow
+        finalRecirc = Math.max(0, Math.min(100, estNext + rods / 3));
+        console.log(`[V71 Core Flow] ${estNext} + (${rods.toFixed(1)}/3) = ${finalRecirc.toFixed(1)}%`);
+    } else if (r1 === 0) {
+        // Pumps explicitly off, no estNext available
+        finalRecirc = 0;
     }
+
+    // Force-write the value so the input is NEVER empty
+    recircInput.value = finalRecirc.toFixed(1);
 
     const calib = document.getElementById('calibWarning');
     if (calib) {
@@ -502,6 +502,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     lastUpdatedAt = Date.now();
     document.getElementById('selectedServerDisplay').textContent = jobId;
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
+    
   } catch (error) {
     console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
