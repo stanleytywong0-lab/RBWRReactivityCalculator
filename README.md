@@ -1,7 +1,7 @@
 # ⚛️ RBWR Reactivity Calculator
 
 🌐 **Live Website:** [stanleytywong0-lab.github.io/RBWRReactivityCalculator](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/)
-    **Beta Website:** [stanleytywong0-lab.github.io/RBWRReactivityCalculator](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/?beta=true)
+**Beta Website:** [stanleytywong0-lab.github.io/RBWRReactivityCalculator](https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/?beta=true)
 
 A real-time reactor physics simulator and calculator. Input values manually or sync live data directly from the game to predict reactivity, xenon poisoning, and fuel burn.
 
