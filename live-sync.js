@@ -518,12 +518,12 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       }
     }
 
-    if (!fuelBurnEnabled) { 
-      if (typeof updatePreviews === 'function') updatePreviews(); 
-      isLiveRefresh = true; 
-      if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
-      isLiveRefresh = false; 
-    }
+    // ✅ ALWAYS recalculate + render the snapshot on Auto page (number pops out)
+    if (typeof updatePreviews === 'function') updatePreviews(); 
+    isLiveRefresh = true; 
+    if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
+    isLiveRefresh = false; 
+
     if (dynamicSimRunning) { simIodine = (data.Iodine * 100) / 100.0; simXenon = (data.Xenon * 100) / 100.0; }
     else if (staticTransientActive) { if (typeof reRunStaticTransient === 'function') reRunStaticTransient(); }
 
