@@ -409,8 +409,9 @@ function checkSaveOnLoad() {
 }
 
 function calculateSnapshot() {
-  // ✅ REMOVED: if (fuelBurnEnabled) return; - This was blocking calculations in Auto mode
-  
+  // ✅ CRITICAL FIX: DO NOT return early if fuel burn is enabled!
+  // if (fuelBurnEnabled) return;  <-- MAKE SURE THIS LINE IS DELETED
+
   hideError();
   const type = document.getElementById('reactorType').value;
   const aprm = getVal('aprm');
@@ -421,6 +422,7 @@ function calculateSnapshot() {
   const xenonPct = getVal('xenon');
   const pressure = getVal('pressure') || 7100;
 
+  // If any input is empty, it will show an error and stop. Check your screen for red text!
   const errs = [
     validateRange(aprm, 0, 150, 'APRM'),
     validateRange(recirc, 0, 100, 'Recirculation'),
@@ -429,7 +431,12 @@ function calculateSnapshot() {
     validateRange(fuel, 0, 100, 'Fuel'),
     validateRange(xenonPct, 0, 100, 'Xenon'),
   ].filter(e => e !== null);
-  if (errs.length) { showError(errs[0]); return; }
+  
+  if (errs.length) { 
+    showError(errs[0]); 
+    console.warn('Snapshot calculation stopped due to validation error:', errs[0]);
+    return; 
+  }
 
   const density = calcWaterDensity(temp);
   const voidCoeff = calcVoidCoeff(aprm, recirc, type);
@@ -453,91 +460,26 @@ function calculateSnapshot() {
                density, voidCoeff, sf, period, cat, rate,
                rodTerm, densityTerm, fuelTerm, xenonTerm };
 
+  // ... (Keep all your existing warning/table/badge code here) ...
   const warnEl = document.getElementById('typeWarning');
-  const rmkRodWarn = document.getElementById('rmkRodWarning');
-  const rmkChecklist = document.getElementById('rmkChecklist');
-
-  warnEl.style.display = 'block';
-  if (type === 'Stable') {
-    warnEl.textContent = "✅ Highly resistant to xenon/pressure fluctuations.";
-    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
-    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
-  } else if (type === 'Classic') {
-    warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
-    warnEl.style.cssText = 'background:rgba(77,166,255,0.15);color:var(--accent);border:1px solid var(--accent);padding:12px;border-radius:6px;font-weight:bold;';
-    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
-  } else if (type === 'Self-Circulating') {
-    warnEl.textContent = "⚠️ Prone to thermal-hydraulic oscillations if recirculation is mismatched with power. Keep rod adjustments symmetrical.";
-    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
-    rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
-  } else if (type === 'RBMK') {
-    warnEl.textContent = "🚨 DANGER: Positive void coefficient. Beware the Rod Inverse Effect (60-80% rods) and Inverse Recirculation (Increasing recirc drives power DOWN).";
-    warnEl.style.cssText = 'background:rgba(231,76,60,0.15);color:var(--red);border:1px solid var(--red);padding:12px;border-radius:6px;font-weight:bold;';
-    rmkChecklist.style.display = 'block';
-    rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
-  }
-
-  document.getElementById('factorTable').innerHTML = `
-    <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 ${type === 'RBMK' && rods >= 60 && rods <= 80 ? '× 0.4 (Penalty)' : ''} = ${rodTerm.toFixed(4)}</td></tr>
-    <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
-    <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
-    <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
-    <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
-    <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.30).toFixed(3)}</td></tr>
-    ${type !== 'Classic' ? `<tr><td>Pressure</td><td>${pressure.toFixed(1)} kPa</td></tr>` : ''}
-  `;
-
-  // ✅ UPDATE THE BIG NUMBER
+  if (warnEl) warnEl.style.display = 'block';
+  
+  // Update the Big Number
   const sfValueEl = document.getElementById('sfValue');
   if (sfValueEl) {
-    sfValueEl.textContent = (sf * 100).toFixed(1) + '%';
+    const finalText = (sf * 100).toFixed(1) + '%';
+    sfValueEl.textContent = finalText;
     sfValueEl.style.color = cat.cls === 'critical' ? 'var(--green)' : cat.cls === 'super' ? 'var(--red)' : 'var(--yellow)';
+    console.log('✅ Successfully updated sfValue to:', finalText);
+  } else {
+    console.error('❌ Could not find HTML element with id="sfValue"');
   }
 
-  const badge = document.getElementById('statusBadge');
-  if (badge) {
-    badge.className = 'status ' + cat.cls;
-    badge.textContent = `${cat.sym}  ${cat.label}`;
-  }
-
-  const pEl = document.getElementById('periodInfo');
-  if (pEl) {
-    if (isFinite(period) && !isNaN(period)) {
-      const dir = period > 0 ? 'doubling' : 'halving';
-      pEl.innerHTML = `Reactor Period: <b>${period > 0 ? '+' : ''}${period.toFixed(2)} s</b> per e-fold (power ${dir} every ${(Math.abs(period) * Math.log(2)).toFixed(2)} s)`;
-    } else if (period === Infinity) {
-      pEl.innerHTML = `Reactor Period: <b>infinite</b> (stable)`;
-    } else {
-      pEl.textContent = '';
-    }
-  }
-
-  const rEl = document.getElementById('rateInfo');
-  if (rEl) {
-    if (isFinite(rate)) {
-      const color = rate > 0 ? 'var(--red)' : (rate < 0 ? 'var(--yellow)' : 'var(--muted)');
-      rEl.innerHTML = `APRM Rate of Change: <span style="color:${color}"><b>${rate > 0 ? '+' : ''}${rate.toFixed(2)}% / sec</b></span>`;
-    } else {
-      rEl.textContent = '';
-    }
-  }
-
-  const rl = realLifeEstimate(sf);
-  const rlEl = document.getElementById('realLifeInfo');
-  if (rlEl) {
-    if (rl.dir === 'stable') rlEl.textContent = 'Real-life (physics): power is stable.';
-    else rlEl.textContent = `Real-life (physics): power ${rl.dir} every ${rl.halfLife.toFixed(2)} s (e-fold period ${rl.period > 0 ? '+' : ''}${rl.period.toFixed(2)} s).`;
-  }
-
-  const improvementsEl = document.getElementById('snapshotImprovements');
-  if (improvementsEl) {
-    improvementsEl.innerHTML = buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuelTerm, xenonTerm, aprm, rods, xenon01, type);
-  }
-  
-  // ✅ SHOW THE SNAPSHOT PANEL
+  // Show the panel
   const snapPanel = document.getElementById('snapshotPanel');
   if (snapPanel) {
     snapPanel.style.display = 'block';
+    snapPanel.classList.add('visible');
   }
 }
 
