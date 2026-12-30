@@ -13,6 +13,7 @@ Features real-time API syncing, advanced transient simulations, and smart reacto
 - Connects directly to the `rbwr.hotment.dev` API to pull real-time server data.
 - **Smart Fuel Guard:** Automatically syncs to the API's "Server Truth" fuel value to ensure 100% accurate reactivity math (bypassing in-game UI rounding).
 - **Unit 1 & Unit 2 Support:** Seamlessly switch between units, automatically handling RTP vs APRM offsets.
+- **Live server data is provided by hotment.dev under the MIT License.**
 
 ### 🧠 Smart Reactor Type Detection
 No need to manually guess the reactor type. The calculator uses a multi-layered detection system:
