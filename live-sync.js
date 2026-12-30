@@ -3,7 +3,8 @@
 // ══════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
-// NOTE: All shared state variables are declared in ui-and-sim.js. Do not redeclare them here.
+// NOTE: All shared state variables (FUEL_BURN_MAP, lockedFields, simStep, etc.) 
+// are declared in ui-and-sim.js. Do not redeclare them here.
 
 // ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
@@ -112,7 +113,7 @@ function updateFuelBurnMultiplier(apiValue) {
 }
 
 // ══════════════════════════════════════════════
-// BEHAVIORAL ANALYSIS
+// BEHAVIORAL ANALYSIS (Data Collection Only)
 // ══════════════════════════════════════════════
 function recordAndAnalyzeBehavior(data) {
   const now = Date.now();
@@ -301,10 +302,14 @@ function loadSelectedServer() {
   loadServerState(currentLiveJobId, currentLiveUnit);
 }
 
+// ══════════════════════════════════════════════
+// CORE LOAD STATE (FIXED TRY/CATCH STRUCTURE)
+// ══════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
   if (!isAutoRefresh && !silent && status) { status.textContent = 'Loading server state...'; status.style.color = 'var(--muted)'; }
+  
   try {
     const response = await fetch(LIVE_API_URL);
     const json = await response.json();
@@ -359,15 +364,28 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!lockedFields.iodine && data.Iodine !== null) document.getElementById('iodine').value = (data.Iodine * 100).toFixed(2);
     if (!lockedFields.pressure && data.Pressure !== null) document.getElementById('pressure').value = data.Pressure.toFixed(1);
 
-    // ✅ V71: self-circ X-axis = natural core flow, not pump recirc
-    if (document.getElementById('reactorType').value === 'Self-Circulating') {
-      const naturalFlow = 
-        data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
-        data['Natural Circulation'] ?? currentRecirc1;
-        
-      if (naturalFlow != null && !isNaN(naturalFlow)) {
-        document.getElementById('recirc').value = naturalFlow;
-      }
+    // ✅ SMART API FUEL OVERRIDE
+    const fuelInput = document.getElementById('fuel');
+    const currentFuelVal = parseFloat(fuelInput.value);
+    const apiFuel = data.EstimatedFuel;
+
+    if (!fuelBurnEnabled && !lockedFields.fuel && apiFuel !== null && apiFuel !== undefined) {
+        if (apiFuel === 100 && currentFuelVal < 50) {
+            console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
+            if (status) { status.textContent = `⚠️ API glitch detected: Fuel reset to 100% ignored. Keeping ${currentFuelVal.toFixed(2)}%`; status.style.color = 'var(--yellow)'; }
+        } 
+        else if (Math.abs(apiFuel - currentFuelVal) > 0.01) {
+            fuelInput.value = apiFuel.toFixed(2);
+            if (status) {
+                status.textContent = `ℹ️ Synced Fuel to API Server Truth (${apiFuel.toFixed(2)}%). In-game UI may differ, but this ensures accurate reactivity math.`;
+                status.style.color = 'var(--accent)'; 
+            }
+        } else {
+            if (status && status.textContent.includes('Synced Fuel to API')) {
+                status.textContent = '';
+                status.style.color = 'var(--muted)';
+            }
+        }
     }
 
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
@@ -410,18 +428,35 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ V71 BETA: self-circ X-axis = natural core flow, not pump recirc
-    if (typeof window.isBetaMode !== 'undefined' && window.isBetaMode) {
-      if (document.getElementById('reactorType').value === 'Self-Circulating') {
-        const naturalFlow = 
-          data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
-          data['Natural Circulation'] ?? currentRecirc1;
-          
-        if (naturalFlow != null && !isNaN(naturalFlow)) {
-          document.getElementById('recirc').value = naturalFlow;
-        }
+    // ✅ V71: self-circ X-axis = natural core flow, not pump recirc
+    if (document.getElementById('reactorType').value === 'Self-Circulating') {
+      const naturalFlow = 
+        data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
+        data['Natural Circulation'] ?? currentRecirc1;
+        
+      if (naturalFlow != null && !isNaN(naturalFlow)) {
+        document.getElementById('recirc').value = naturalFlow;
       }
     }
+
+    // ✅ SIMPLE TYPE DETECTION
+    if (typeDetectionEnabled) {
+      const override = document.getElementById('autoTypeOverride').value;
+      const isScrammed = data['Reactor Scram State'] === true;
+      const isLowPower = data.APRM < 5;
+      let detectedType = 'Classic';
+
+      if (override !== 'Auto') {
+        detectedType = override;
+      } else {
+        if (isScrammed || isLowPower) {
+          detectedType = 'Classic';
+        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
+          detectedType = 'Self-Circulating';
+        } else {
+          detectedType = 'Classic';
+        }
+      }
 
       document.getElementById('reactorType').value = detectedType;
       if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
@@ -432,7 +467,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         typeEl.textContent = `Detected Reactor Type: ${detectedType}${suffix}`;
         if (detectedType === 'RBMK') typeEl.style.color = 'var(--red)';
         else if (detectedType === 'Self-Circulating') typeEl.style.color = 'var(--yellow)';
-        else if (detectedType === 'Stable') typeEl.style.color = 'var(--green)';
+        else if (detectedType === 'ABWR') typeEl.style.color = 'var(--green)';
         else typeEl.style.color = 'var(--accent)';
       }
       
@@ -443,7 +478,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       if (behEl) behEl.textContent = 'Detection Paused';
     }
 
-    // ✅ SHOW HANDS-OFF STATUS TEXT (Reverted)
+    // ✅ SHOW HANDS-OFF STATUS TEXT
     const statusEl = document.getElementById('reactorStatusText');
     if (statusEl) {
       if (isReactorTouched) { 
@@ -458,7 +493,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
       statusEl.style.display = 'block';
     }
 
-    // ✅ ALWAYS CALCULATE SNAPSHOT (Fixes the "-" issue on Auto page)
+    // ✅ ALWAYS CALCULATE SNAPSHOT & RENDER MAPS
     if (typeof updatePreviews === 'function') updatePreviews(); 
     isLiveRefresh = true; 
     if (typeof calculateSnapshot === 'function') calculateSnapshot(); 
@@ -470,6 +505,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     lastUpdatedAt = Date.now();
     document.getElementById('selectedServerDisplay').textContent = jobId;
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
+    
   } catch (error) {
     console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
