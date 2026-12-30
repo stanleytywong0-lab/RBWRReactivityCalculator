@@ -23,14 +23,3 @@ Features real-time API syncing, advanced transient simulations, and smart reacto
 ### 📝 Snapshot Results & Improvements
 - Calculates exact **SomeFactors (Reactivity %)**, Reactor Period, and APRM Rate of Change.
 - Provides actionable **Improvement Methods** (e.g., how much reactivity you gain by raising recirculation or waiting for Xenon decay).
-
----
-
-## 🧪 Beta Mode (Version 71)
-
-Want to test the upcoming **V71 ABWR** and **Natural Circulation** physics before the API officially updates? 
-
-You can activate the Beta Mode by adding `?beta=true` to the end of your URL:
-
-```text
-https://stanleytywong0-lab.github.io/RBWRReactivityCalculator/?beta=true
