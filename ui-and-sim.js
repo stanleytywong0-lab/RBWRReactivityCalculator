@@ -699,6 +699,7 @@ function getABWRZone(P, F) {
 function renderABWRMap(P, F) {
   const card = document.getElementById('abwrMapCard');
   if (!card) return;
+  
   const show = document.getElementById('reactorType').value === 'ABWR';
   card.style.display = show ? 'block' : 'none';
   if (!show) return;
@@ -709,43 +710,66 @@ function renderABWRMap(P, F) {
   st.style.color = z.color;
   st.style.textShadow = `0 0 12px ${z.color}`;
   document.getElementById('abwrAdvice').textContent = z.advice;
+
   const ro = document.getElementById('abwrReadout');
   if (ro) ro.innerHTML = `PWR ${P.toFixed(1)}% · FLOW ${F.toFixed(1)}%`;
 
+  // SVG Drawing (ViewBox 0 0 320 240)
   const padL = 40, padT = 10, padB = 30, padR = 10;
-  const W = 320 - padL - padR, H = 240 - padT - padB;
+  const W = 320 - padL - padR;
+  const H = 240 - padT - padB;
+  
+  // Map scale: 0-120 for both axes
   const X = f => padL + (f / 120) * W;
   const Y = p => padT + (1 - p / 120) * H;
-  const line = (a,b,c,d,co,w,dash='') => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${co}" stroke-width="${w}" ${dash}/>`;
-  const poly = (pts,co,w,fill='none') => `<polyline points="${pts.map(([f,p])=>`${X(f)},${Y(p)}`).join(' ')}" fill="${fill}" stroke="${co}" stroke-width="${w}"/>`;
-  const rect = (x1,y1,x2,y2,co) => `<rect x="${X(x1)}" y="${Y(y2)}" width="${X(x2)-X(x1)}" height="${Y(y1)-Y(y2)}" fill="${co}"/>`;
+
+  const line = (a, b, c, d, co, w, dash = '') => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${co}" stroke-width="${w}" ${dash}/>`;
+  const poly = (pts, co, w, fill = 'none') => `<polygon points="${pts.map(([f, p]) => `${X(f)},${Y(p)}`).join(' ')}" fill="${fill}" stroke="${co}" stroke-width="${w}"/>`;
+  const rect = (x1, y1, x2, y2, co) => `<rect x="${X(x1)}" y="${Y(y2)}" width="${X(x2)-X(x1)}" height="${Y(y1)-Y(y2)}" fill="${co}"/>`;
 
   let g = '';
-  for (let f=0; f<=120; f+=20) g += line(X(f),Y(0),X(f),Y(120),'#334155',1);
-  for (let p=0; p<=120; p+=20) g += line(X(0),Y(p),X(120),Y(p),'#334155',1);
+  
+  // Grid
+  for(let f=0; f<=120; f+=20) g += line(X(f), Y(0), X(f), Y(120), '#334155', 1);
+  for(let p=0; p<=120; p+=20) g += line(X(0), Y(p), X(120), Y(p), '#334155', 1);
 
-  // Top limit lines
-  g += line(X(0),Y(125),X(120),Y(125),'var(--red)',1.5,'stroke-dasharray="4 3"');
-  g += line(X(0),Y(108),X(120),Y(108),'var(--red)',1,'stroke-dasharray="2 2"');
-  g += line(X(0),Y(100),X(120),Y(100),'var(--accent)',1);
+  // Horizontal reference lines
+  g += line(X(0), Y(55), X(120), Y(55), 'var(--accent)', 1, 'stroke-dasharray="2 2"');
+  g += line(X(0), Y(70), X(120), Y(70), 'var(--accent)', 1, 'stroke-dasharray="2 2"');
+  g += line(X(0), Y(100), X(120), Y(100), 'var(--accent)', 1.5);
+  g += line(X(0), Y(108), X(120), Y(108), 'var(--red)', 1, 'stroke-dasharray="4 3"');
+  g += line(X(0), Y(125), X(120), Y(125), 'var(--red)', 1.5, 'stroke-dasharray="4 3"');
 
-  // Restricted boxes
-  g += rect(30,30,40,55,'rgba(231,76,60,0.55)');   // NO OPS
-  g += rect(40,30,45,65,'rgba(240,180,41,0.55)');  // SURVEILLANCE
+  // Outer envelope (safe operating region)
+  const envelope = [[0,0], [25,0], [25,55], [40,70], [80,118], [110,38], [75,20], [25,0]];
+  g += poly(envelope, 'var(--accent)', 2, 'rgba(77,166,255,0.05)');
 
-  // MELLLA / SCRAM left boundary
-  g += poly([[25,0],[25,55],[40,75],[80,118]],'var(--red)',2);
-  // Envelope bottom + cavitation boundary
-  g += poly([[25,0],[75,20],[110,38],[115,38]],'var(--red)',2);
-  // Right boundary
-  g += poly([[110,38],[105,75],[100,95],[80,118]],'var(--red)',2);
+  // NO OPS zone (red rectangle)
+  g += rect(30, 30, 40, 60, 'rgba(231,76,60,0.7)');
+  
+  // SURVEILLANCE zone (orange rectangle)
+  g += rect(40, 30, 50, 65, 'rgba(240,180,41,0.7)');
 
-  // BEP band
-  g += `<rect x="${X(45)}" y="${Y(95)}" width="${X(84)-X(45)}" height="${Y(40)-Y(95)}" fill="rgba(62,207,142,0.12)"/>`;
-  g += `<text x="${X(64)}" y="${Y(45)}" fill="var(--green)" font-size="9" text-anchor="middle">BEP 45-84%</text>`;
+  // BEP zone (45-84% flow band)
+  g += `<rect x="${X(45)}" y="${Y(100)}" width="${X(84)-X(45)}" height="${Y(20)-Y(100)}" fill="rgba(62,207,142,0.15)"/>`;
+  g += `<text x="${X(64)}" y="${Y(25)}" fill="var(--green)" font-size="9" text-anchor="middle">BEP 45-84%</text>`;
+
+  // MELLLA boundary line (left side)
+  g += line(X(25), Y(55), X(40), Y(70), 'var(--red)', 2);
+  g += line(X(40), Y(70), X(80), Y(118), 'var(--red)', 2);
+
+  // CAVITATION boundary line (bottom-right)
+  g += line(X(75), Y(20), X(110), Y(38), 'var(--red)', 2);
+
+  // Labels
+  g += `<text x="${X(15)}" y="${Y(55)}" fill="var(--accent)" font-size="8" text-anchor="end">55%</text>`;
+  g += `<text x="${X(15)}" y="${Y(70)}" fill="var(--accent)" font-size="8" text-anchor="end">70%</text>`;
+  g += `<text x="${X(15)}" y="${Y(100)}" fill="var(--accent)" font-size="8" text-anchor="end">100%</text>`;
+  g += `<text x="${X(15)}" y="${Y(108)}" fill="var(--red)" font-size="8" text-anchor="end">108%</text>`;
+  g += `<text x="${X(15)}" y="${Y(125)}" fill="var(--red)" font-size="8" text-anchor="end">125%</text>`;
 
   // Current point
-  const cx = X(Math.max(0,Math.min(120,F))), cy = Y(Math.max(0,Math.min(120,P)));
+  const cx = X(Math.max(0, Math.min(120, F))), cy = Y(Math.max(0, Math.min(120, P)));
   g += `<circle cx="${cx}" cy="${cy}" r="6" fill="${z.color}" opacity="0.4"/>`;
   g += `<circle cx="${cx}" cy="${cy}" r="3" fill="${z.color}" stroke="#fff" stroke-width="1"/>`;
 
