@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════
-// SIMULATION STATE VARIABLES
+// ALL GLOBAL STATE VARIABLES (Shared across files)
 // ══════════════════════════════════════════════
 let liveInterval = null;
 let dynamicSimRunning = false;
@@ -23,6 +23,36 @@ let currentTransientGameMins = 0;
 let staticTransientActive = false;
 let staticTransientGameMins = 0;
 let staticTransientHandsOff = false;
+
+let isLiveRefresh = false;
+let SNAPSHOT = {};
+let lockedFields = { aprm: false, xenon: false, iodine: false, pressure: false, fuel: false };
+
+let liveUpdateInterval = null;
+let lastUpdatedInterval = null;
+let fuelBurnInterval = null;
+let currentLiveJobId = null;
+let currentLiveUnit = 'Unit1';
+let liveUpdateActive = false;
+let lastUpdatedAt = null;
+let typeDetectionEnabled = true;
+let behaviorVerdict = 'Collecting data…';
+let behaviorConfidence = 0;
+let aprmHistory = [];
+let prevRod = null;
+let prevRecirc1 = null;
+let prevRecirc2 = null;
+let isReactorTouched = false;
+let previousAPRM = null;
+let purePhysicsAPRMRate = 0;
+let fuelBurnEnabled = false;
+let fuelBurnMultiplier = 0.795;
+let simulatedFuelValue = null;
+const FUEL_BURN_MAP = { 0.36: 0.530, 0.54: 0.795, 0.72: 1.060, 1.0: 1.472 };
+const FUEL_BURN_SCALE = 0.795 / 0.54;
+let lastFetchTime = 0;
+const FETCH_COOLDOWN_MS = 2500;
+let allFetchedServers = [];
 // ══════════════════════════════════════════════
 // UI MODE & LOCKS
 // ══════════════════════════════════════════════
