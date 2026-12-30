@@ -376,14 +376,27 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
 
-    // ✅ V71 CORE FLOW (2-point fit: 0.40*APRM + 1.35*Rods)
+    // ✅ V71 RECIRC — use real pumps when running, fit only when pumps off
     const recircInput = document.getElementById('recirc');
+    const r1 = data.Recirc1;
+    const r2 = data.Recirc2;
     const aprmForFlow = parseFloat(data.APRM) || 0;
     const rodsForFlow = parseFloat(data['Avg. Rod']) || 0;
-    let finalRecirc = 0.40 * aprmForFlow + 1.35 * rodsForFlow;
-    finalRecirc = Math.max(0, Math.min(100, finalRecirc));
+    const estNext = parseFloat(data['estimated_next_recirc']);
+    const pumpsOff = (r1 == null || r1 === 0) && (r2 == null || r2 === 0);
+    let finalRecirc;
+
+    if (!pumpsOff && r1 != null && r1 > 0) {
+        finalRecirc = r1; // ABWR / Classic / RBMK real pump flow
+    } else if (!isNaN(estNext)) {
+        finalRecirc = Math.max(0, Math.min(100, estNext + rodsForFlow / 3)); // V71 self-circ
+    } else if (pumpsOff) {
+        finalRecirc = Math.max(0, Math.min(100, 0.40 * aprmForFlow + 1.35 * rodsForFlow)); // fallback fit
+    } else {
+        finalRecirc = 0;
+    }
     recircInput.value = finalRecirc.toFixed(1);
-    console.log(`[V71 Core Flow] 0.40*${aprmForFlow.toFixed(1)} + 1.35*${rodsForFlow.toFixed(1)} = ${finalRecirc.toFixed(1)}%`);
+    console.log(`[Recirc] pumpsOff=${pumpsOff} → ${finalRecirc.toFixed(1)}%`);
 
     // ✅ V71: Read Self-Circ specific fields for the Operating Map
     if (data.ReactorLevel !== null && data.ReactorLevel !== undefined) {
