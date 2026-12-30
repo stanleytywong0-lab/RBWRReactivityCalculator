@@ -409,24 +409,18 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ SIMPLE TYPE DETECTION (Reverted to basic recirc check)
-    if (typeDetectionEnabled) {
-      const override = document.getElementById('autoTypeOverride').value;
-      const isScrammed = data['Reactor Scram State'] === true;
-      const isLowPower = data.APRM < 5;
-      let detectedType = 'Classic';
-
-      if (override !== 'Auto') {
-        detectedType = override;
-      } else {
-        if (isScrammed || isLowPower) {
-          detectedType = 'Classic';
-        } else if (data.APRM > 10 && currentRecirc1 === 0 && currentRecirc2 === 0) {
-          detectedType = 'Self-Circulating';
-        } else {
-          detectedType = 'Classic';
+    // ✅ V71 BETA: self-circ X-axis = natural core flow, not pump recirc
+    if (typeof window.isBetaMode !== 'undefined' && window.isBetaMode) {
+      if (document.getElementById('reactorType').value === 'Self-Circulating') {
+        const naturalFlow = 
+          data['Core Recirculation Flow'] ?? data.CoreFlow ?? data.NaturalFlow ?? 
+          data['Natural Circulation'] ?? currentRecirc1;
+          
+        if (naturalFlow != null && !isNaN(naturalFlow)) {
+          document.getElementById('recirc').value = naturalFlow;
         }
       }
+    }
 
       document.getElementById('reactorType').value = detectedType;
       if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
