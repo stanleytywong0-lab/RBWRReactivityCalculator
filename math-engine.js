@@ -1,53 +1,34 @@
 // ══════════════════════════════════════════════
 // CONSTANTS & GLOBALS
 // ══════════════════════════════════════════════
-const GAME_SECONDS_PER_REAL_SECOND = 60 / 11; 
-const GAME_SCALING = 1 / 3600; 
-
-function realSecToGameMin(realSec) { return (realSec * GAME_SECONDS_PER_REAL_SECOND) / 60; }
-function gameMinToRealSec(gameMin) { return (gameMin * 60) / GAME_SECONDS_PER_REAL_SECOND; }
+const GAME_SECONDS_PER_REAL_SECOND = 60 / 11;
+const GAME_SCALING = 1 / 3600;
+function realSecToGameMin(realSec){ return (realSec*GAME_SECONDS_PER_REAL_SECOND)/60; }
+function gameMinToRealSec(gameMin){ return (gameMin*60)/GAME_SECONDS_PER_REAL_SECOND; }
 
 // ══════════════════════════════════════════════
-// REACTOR MODE CALIBRATION CONSTANTS
+// CALIBRATION CONFIG  (paste the calibrator's output here)
 // ══════════════════════════════════════════════
-// Balanced to prevent extreme overshoots at high power/low fuel states.
-const MODE_CONSTANTS = {
-  'ABWR': 1.38,             
-  'Classic': 1.25,            // Slightly reduced from 1.30 to balance high-power anchors
-  'Self-Circulating': 1.20,   
-  'RBMK': 1.10                
+// voidCoeff = 1 - voidPower*P^2 - voidRecirc*P*(1-r)   (decoupled from old recirc-cancel bug)
+// sf = K * rodTerm * density^a * xenonTerm * voidCoeff  (fuel removed from snapshot)
+const CALIB = {
+  'Classic':          { K:1.900, a:1.00, voidPower:0.66, voidRecirc:0.10 },
+  'ABWR':             { K:1.900, a:1.00, voidPower:0.55, voidRecirc:0.10 }, // uncalibrated, placeholder
+  'Self-Circulating': { K:1.700, a:1.00, voidPower:0.70, voidRecirc:0.05 }, // uncalibrated, placeholder
+  'RBMK':             { K:1.100, a:1.00, voidPower:0.30, voidRecirc:0.00 }, // uncalibrated, placeholder
 };
 
-// ✅ BALANCED VOID FLOOR SLOPE
-// Set to 0.20 to balance Anchor 1 (100% Recirc) and Anchor 2 (90% Recirc, 73% Fuel).
-// A higher value breaks low-fuel states; a lower value breaks 100% recirc states.
-const VOID_FLOOR_SLOPE = 0.20;
-
 // ══════════════════════════════════════════════
-// VOID COEFFICIENT CALCULATION (FIXED & BALANCED)
+// VOID COEFFICIENT (RESTRUCTURED)
 // ══════════════════════════════════════════════
 function calcVoidCoeff(aprm, recirc, type) {
   const power = Math.max(0, Math.min(150, aprm)) / 100;
   const r = Math.max(0, Math.min(100, recirc)) / 100;
-
-  if (type === 'RBMK') return 1.0 + 0.3 * power; 
-
-  let basePenalty;
-  if (type === 'ABWR') {
-    basePenalty = 0.15 * power; 
-  } else if (type === 'Self-Circulating') {
-    basePenalty = 0.25 * power; 
-  } else {
-    basePenalty = 0.3 * power;  // Classic
-  }
-
-  // ✅ FIX: Quadratic power penalty ensures vc < 1.0 at high power, even at 100% recirc.
-  // Split into "always-on" floor and "recirculation relief" to prevent saturation.
-  const powerPenalty = VOID_FLOOR_SLOPE * power * power;
-  const recircRelief = basePenalty * (1.0 - r);
-  let vc = 1.0 - powerPenalty - recircRelief;
-
-  return Math.max(0.2, Math.min(1.0, vc));
+  if (type === 'RBMK') return 1.0 + 0.3 * power; // RBMK keeps positive void
+  const cfg = CALIB[type] || CALIB['Classic'];
+  // Void now driven by POWER (quadratic self-braking) + a small recirc modifier.
+  const vc = 1.0 - cfg.voidPower * power * power - cfg.voidRecirc * power * (1.0 - r);
+  return Math.max(0.15, Math.min(1.0, vc));
 }
 
 // ══════════════════════════════════════════════
@@ -61,79 +42,46 @@ function calcWaterDensity(temp) {
 }
 
 // ══════════════════════════════════════════════
-// CORE REACTIVITY (SomeFactors)
+// CORE REACTIVITY (SomeFactors) — fuel NOT double-counted
 // ══════════════════════════════════════════════
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, pressure) {
+  const cfg = CALIB[type] || CALIB['Classic'];
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
   if (type === 'RBMK' && rods >= 60 && rods <= 80) rodTerm *= 0.4;
-
-  const densityTerm = density / 1000.0;
-  const fuelTerm = fuel / 100.0;
+  const densityTerm = Math.pow(density / 1000.0, cfg.a);
   const xenonTerm = 1.0 - (xenon01 / 4.5);
-
-  let sf = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-  sf *= (MODE_CONSTANTS[type] || 1.25);
-
-  if (type === 'RBMK') {
-    sf -= (recirc / 100.0) * 1.5; 
-    sf += (7100 - pressure) * 0.0002; 
-  } else if (type === 'Self-Circulating') {
-    sf += (pressure - 7100) * 0.00015; 
-    sf -= (1.0 - (recirc / 100.0)) * 0.0003;
-  } else if (type === 'ABWR') {
-    sf += (pressure - 7100) * 0.00008; 
-  }
-
+  // NOTE: fuelTerm intentionally omitted from snapshot reactivity.
+  // In-game, rod position already compensates fuel depletion; including fuel
+  // here double-penalises low-fuel reactors (the 62%/70% bug).
+  let sf = 2 * rodTerm * densityTerm * xenonTerm * voidCoeff;
+  sf *= cfg.K;
+  if (type === 'RBMK') { sf -= (recirc/100.0)*1.5; sf += (7100-pressure)*0.0002; }
+  else if (type === 'Self-Circulating') { sf += (pressure-7100)*0.00015; sf -= (1.0-(recirc/100.0))*0.0003; }
+  else if (type === 'ABWR') { sf += (pressure-7100)*0.00008; }
   return Math.max(0.0001, sf);
 }
 
 // ══════════════════════════════════════════════
 // REACTOR PERIOD & CRITICALITY
 // ══════════════════════════════════════════════
-function reactorPeriod(sf) {
-  if (Math.abs(sf - 1.0) < 0.001) return Infinity;
-  const l_star = 0.05; 
-  return l_star / (sf - 1.0);
+function reactorPeriod(sf){ if(Math.abs(sf-1.0)<0.001)return Infinity; const l_star=0.05; return l_star/(sf-1.0); }
+function criticalityCategory(sf){
+  if(Math.abs(sf-1.0)<0.02)return{label:'CRITICAL',sym:'⚖️',cls:'critical'};
+  if(sf>1.05)return{label:'STRONGLY SUPERCRITICAL',sym:'▲ ▲',cls:'super'};
+  if(sf>1.0)return{label:'SUPERCRITICAL',sym:'▲',cls:'super'};
+  if(sf<0.95)return{label:'STRONGLY SUBCRITICAL',sym:'▼ ▼',cls:'sub'};
+  return{label:'SUBCRITICAL',sym:'▼',cls:'sub'};
 }
-
-function criticalityCategory(sf) {
-  if (Math.abs(sf - 1.0) < 0.02) return { label: 'CRITICAL', sym: '⚖️', cls: 'critical' };
-  if (sf > 1.05) return { label: 'STRONGLY SUPERCRITICAL', sym: '▲ ▲', cls: 'super' };
-  if (sf > 1.0) return { label: 'SUPERCRITICAL', sym: '▲', cls: 'super' };
-  if (sf < 0.95) return { label: 'STRONGLY SUBCRITICAL', sym: '▼ ▼', cls: 'sub' };
-  return { label: 'SUBCRITICAL', sym: '▼', cls: 'sub' };
-}
-
-function realLifeEstimate(sf) {
-  if (Math.abs(sf - 1.0) < 0.01) return { dir: 'stable', period: Infinity, halfLife: Infinity };
-  const period = reactorPeriod(sf);
-  const halfLife = Math.abs(period * Math.log(2));
-  const dir = sf > 1 ? 'doubling' : 'halving';
-  return { dir, period, halfLife };
+function realLifeEstimate(sf){
+  if(Math.abs(sf-1.0)<0.01)return{dir:'stable',period:Infinity,halfLife:Infinity};
+  const period=reactorPeriod(sf); const halfLife=Math.abs(period*Math.log(2));
+  return{dir:sf>1?'doubling':'halving',period,halfLife};
 }
 
 // ══════════════════════════════════════════════
 // UI HELPERS
 // ══════════════════════════════════════════════
-function getVal(id) {
-  const el = document.getElementById(id);
-  if (!el) return NaN;
-  const v = parseFloat(el.value);
-  return isNaN(v) ? NaN : v;
-}
-
-function validateRange(val, min, max, name) {
-  if (isNaN(val)) return `${name} is required.`;
-  if (val < min || val > max) return `${name} must be between ${min} and ${max}.`;
-  return null;
-}
-
-function showError(msg) {
-  const el = document.getElementById('errorMsg');
-  if (el) { el.textContent = '⚠️ ' + msg; el.style.display = 'block'; }
-}
-
-function hideError() {
-  const el = document.getElementById('errorMsg');
-  if (el) { el.style.display = 'none'; el.textContent = ''; }
-}
+function getVal(id){const el=document.getElementById(id);if(!el)return NaN;const v=parseFloat(el.value);return isNaN(v)?NaN:v;}
+function validateRange(val,min,max,name){if(isNaN(val))return `${name} is required.`;if(val<min||val>max)return `${name} must be between ${min} and ${max}.`;return null;}
+function showError(msg){const el=document.getElementById('errorMsg');if(el){el.textContent='⚠️ '+msg;el.style.display='block';}}
+function hideError(){const el=document.getElementById('errorMsg');if(el){el.style.display='none';el.textContent='';}}
