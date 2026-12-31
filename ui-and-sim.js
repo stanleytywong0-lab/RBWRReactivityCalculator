@@ -677,19 +677,6 @@ function getABWRZone(P, F) {
   return { name:'NORMAL OPERATION', color:'var(--accent)', advice:'Within safe operating limits.' };
 }
 
-  // CAVITATION: below the bottom-right line (F 75→110 maps to P 20→38)
-  if (F >= 75) {
-    const cavP = 20 + (18/35) * (F - 75);
-    if (P < cavP) return { name:'CAVITATION RISK', color:'var(--red)', advice:'⚠️ Too much flow for this power — pump cavitation/wear. Reduce flow or raise power.' };
-  }
-
-  // BEP (Best Efficiency Point) — fuel-saving band
-  if (F >= 45 && F <= 84)
-    return { name:'BEP (Best Efficiency)', color:'var(--green)', advice:'✅ Optimal flow 45–84% — best fuel efficiency.' };
-
-  return { name:'NORMAL OPERATION', color:'var(--accent)', advice:'Within safe operating limits.' };
-}
-
 function renderABWRMap(P, F) {
   const card = document.getElementById('abwrMapCard');
   if (!card) return;
