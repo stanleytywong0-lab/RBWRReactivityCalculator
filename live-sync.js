@@ -1,13 +1,13 @@
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // API CONFIGURATION
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 // NOTE: All shared state variables are declared in ui-and-sim.js. Do not redeclare them here.
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function updateManualBurnRate() {
   if (fuelBurnEnabled) simulateFuelBurn();
 }
@@ -111,9 +111,9 @@ function updateFuelBurnMultiplier(apiValue) {
   console.log(`[Fuel Burn] API sent: ${apiValue} → Using multiplier: ${fuelBurnMultiplier.toFixed(3)}`);
 }
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // BEHAVIORAL ANALYSIS
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function recordAndAnalyzeBehavior(data) {
   const now = Date.now();
   const rod = data['Avg. Rod'];
@@ -123,14 +123,14 @@ function recordAndAnalyzeBehavior(data) {
   if (aprm == null) return;
   aprmHistory.push({ t: now, aprm, rod, r1, r2 });
   if (aprmHistory.length > 24) aprmHistory.shift();
-  if (aprmHistory.length < 4) { behaviorVerdict = 'Collecting data…'; return; }
+  if (aprmHistory.length < 4) { behaviorVerdict = ''; return; }
   const win = aprmHistory.slice(-12);
   const rates = [];
   for (let i = 1; i < win.length; i++) {
     const dt = (win[i].t - win[i-1].t) / 1000;
     if (dt > 0) rates.push((win[i].aprm - win[i-1].aprm) / dt);
   }
-  if (rates.length < 3) { behaviorVerdict = 'Collecting data…'; return; }
+  if (rates.length < 3) { behaviorVerdict = ''; return; }
   const floor = 0.001;
   let flips = 0, lastSign = 0;
   for (const r of rates) {
@@ -159,9 +159,9 @@ function recordAndAnalyzeBehavior(data) {
   else { behaviorVerdict = 'Steady'; behaviorConfidence = 0; }
 }
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // MODAL CONTROLS
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function openServerModal() {
   document.getElementById('serverModal').style.display = 'flex';
   document.getElementById('modalServerSearch').value = '';
@@ -181,9 +181,9 @@ function selectServerFromModal(jobId) {
   loadServerState(jobId, unit);
 }
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // SERVER LIST RENDERING & FILTERING
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function renderServerList(serversToRender) {
   const grid = document.getElementById('serverGrid');
   grid.innerHTML = ''; 
@@ -301,9 +301,9 @@ function loadSelectedServer() {
   loadServerState(currentLiveJobId, currentLiveUnit);
 }
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // CORE LOAD STATE (V71 UPDATED)
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
@@ -522,9 +522,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   }
 }
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // LIVE UPDATE TOGGLES
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function toggleLiveUpdates() {
   if (liveUpdateActive) stopLiveUpdates();
   else {
@@ -572,9 +572,9 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   });
 });
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // INPUT MODE SWITCHING (FIXED - now defined here)
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 function switchInputMode(mode) {
   const manualSection = document.getElementById('manualInputSection');
   const autoSection = document.getElementById('autoInputSection');
@@ -601,9 +601,9 @@ function switchInputMode(mode) {
 // Expose globally so HTML onclick handlers work immediately
 window.switchInputMode = switchInputMode;
 
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // INITIALIZATION (deferred to DOM ready)
-// ══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', () => {
   switchInputMode('manual');
   if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
