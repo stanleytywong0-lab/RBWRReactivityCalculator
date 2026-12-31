@@ -1,13 +1,13 @@
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // API CONFIGURATION
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 const LIVE_API_URL = 'https://rbwr.hotment.dev/api/public/servers';
 
 // NOTE: All shared state variables are declared in ui-and-sim.js. Do not redeclare them here.
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // FUEL AUTO-BURN SIMULATION
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function updateManualBurnRate() {
   if (fuelBurnEnabled) simulateFuelBurn();
 }
@@ -108,11 +108,12 @@ function resolveFuelBurnMultiplier(apiValue) {
 
 function updateFuelBurnMultiplier(apiValue) {
   fuelBurnMultiplier = resolveFuelBurnMultiplier(apiValue);
+  console.log(`[Fuel Burn] API sent: ${apiValue} → Using multiplier: ${fuelBurnMultiplier.toFixed(3)}`);
 }
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // BEHAVIORAL ANALYSIS
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function recordAndAnalyzeBehavior(data) {
   const now = Date.now();
   const rod = data['Avg. Rod'];
@@ -122,14 +123,14 @@ function recordAndAnalyzeBehavior(data) {
   if (aprm == null) return;
   aprmHistory.push({ t: now, aprm, rod, r1, r2 });
   if (aprmHistory.length > 24) aprmHistory.shift();
-  if (aprmHistory.length < 4) { behaviorVerdict = ''; return; }
+  if (aprmHistory.length < 4) { behaviorVerdict = 'Collecting data…'; return; }
   const win = aprmHistory.slice(-12);
   const rates = [];
   for (let i = 1; i < win.length; i++) {
     const dt = (win[i].t - win[i-1].t) / 1000;
     if (dt > 0) rates.push((win[i].aprm - win[i-1].aprm) / dt);
   }
-  if (rates.length < 3) { behaviorVerdict = ''; return; }
+  if (rates.length < 3) { behaviorVerdict = 'Collecting data…'; return; }
   const floor = 0.001;
   let flips = 0, lastSign = 0;
   for (const r of rates) {
@@ -158,9 +159,9 @@ function recordAndAnalyzeBehavior(data) {
   else { behaviorVerdict = 'Steady'; behaviorConfidence = 0; }
 }
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // MODAL CONTROLS
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function openServerModal() {
   document.getElementById('serverModal').style.display = 'flex';
   document.getElementById('modalServerSearch').value = '';
@@ -180,9 +181,9 @@ function selectServerFromModal(jobId) {
   loadServerState(jobId, unit);
 }
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // SERVER LIST RENDERING & FILTERING
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function renderServerList(serversToRender) {
   const grid = document.getElementById('serverGrid');
   grid.innerHTML = ''; 
@@ -285,6 +286,7 @@ async function fetchLiveServers() {
     filterServerList();
     if (status) { status.textContent = `✅ Loaded ${allFetchedServers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
+    console.error('Fetch error:', error);
     if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh List'; }
@@ -299,9 +301,9 @@ function loadSelectedServer() {
   loadServerState(currentLiveJobId, currentLiveUnit);
 }
 
-// ════════════════════════════════════════════════
-// CORE LOAD STATE (V71 UPDATED)
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
+// CORE LOAD STATE (V71 EXPONENTIAL FIT)
+// ══════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
   const isAutoRefresh = liveUpdateActive;
@@ -365,7 +367,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const fuelInput = document.getElementById('fuel');
     if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         if (data.EstimatedFuel === 100 && parseFloat(fuelInput.value) < 50) {
-            // Ignored API glitch: API sent 100%, keeping current value.
+            console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
         } else {
             fuelInput.value = data.EstimatedFuel.toFixed(2);
         }
@@ -374,27 +376,22 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
 
-    // ✅ V71 RECIRC — use real pumps when running, fit only when pumps off
+    // ✅ V71 RECIRC — use real pumps when running, APRM-fit when pumps off
     const recircInput = document.getElementById('recirc');
     const r1 = data.Recirc1;
     const r2 = data.Recirc2;
     const aprmForFlow = parseFloat(data.APRM) || 0;
-    const rodsForFlow = parseFloat(data['Avg. Rod']) || 0;
-    const estNext = parseFloat(data['estimated_next_recirc']);
     const pumpsOff = (r1 == null || r1 === 0) && (r2 == null || r2 === 0);
     let finalRecirc;
 
     if (!pumpsOff && r1 != null && r1 > 0) {
         finalRecirc = r1; // ABWR / Classic / RBMK real pump flow
-    } else if (!isNaN(estNext)) {
-        // ✅ V71 self-circ: rod bonus has diminishing returns (cap at 15%)
-        const rodBonus = Math.min(rodsForFlow / 3, 15);
-        finalRecirc = Math.max(0, Math.min(100, estNext + rodBonus));
-        console.log(`[V71 Core Flow] est ${estNext} + rodBonus ${rodBonus.toFixed(1)} = ${finalRecirc.toFixed(1)}%`);
     } else if (pumpsOff) {
-        // Fallback fit (also capped)
-        const rodBonus = Math.min(rodsForFlow / 3, 15);
-        finalRecirc = Math.max(0, Math.min(100, 0.40 * aprmForFlow + 1.35 * rodsForFlow));
+        // ✅ V71 Self-Circ: Exponential fit based on stable anchors
+        // 20% APRM -> 58%, 48% -> 81%, 92% -> 93%, 95% -> 97%
+        finalRecirc = 100 - 74 * Math.exp(-0.0283 * aprmForFlow);
+        finalRecirc = Math.max(0, Math.min(100, finalRecirc));
+        console.log(`[V71 Core Flow] APRM exponential fit: ${finalRecirc.toFixed(1)}%`);
     } else {
         finalRecirc = 0;
     }
@@ -452,7 +449,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ SIMPLE TYPE DETECTION (Fixed: Self-Circ only when APRM > 10% AND recirc still near 0%)
+    // ✅ SIMPLE TYPE DETECTION (Fixed for V71 Self-Circ)
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
@@ -465,9 +462,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         if (isScrammed || isLowPower) {
           detectedType = 'Classic';
         } 
-        else if (data.APRM > 10 && 
-                 (currentRecirc1 == null || parseFloat(currentRecirc1) < 1) && 
-                 (currentRecirc2 == null || parseFloat(currentRecirc2) < 1)) {
+        else if (data.APRM > 10 && (currentRecirc1 === 0 || currentRecirc1 == null) && (currentRecirc2 === 0 || currentRecirc2 == null)) {
           detectedType = 'Self-Circulating';
         } else {
           detectedType = 'Classic';
@@ -521,13 +516,14 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
     
   } catch (error) {
+    console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   }
 }
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // LIVE UPDATE TOGGLES
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function toggleLiveUpdates() {
   if (liveUpdateActive) stopLiveUpdates();
   else {
@@ -575,42 +571,8 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
   });
 });
 
-// ════════════════════════════════════════════════
-// INPUT MODE SWITCHING (FIXED - now defined here)
-// ════════════════════════════════════════════════
-function switchInputMode(mode) {
-  const manualSection = document.getElementById('manualInputSection');
-  const autoSection = document.getElementById('autoInputSection');
-  const manualBtn = document.getElementById('btnManual');
-  const autoBtn = document.getElementById('btnAuto');
-
-  if (mode === 'manual') {
-    if (manualSection) manualSection.style.display = 'block';
-    if (autoSection) autoSection.style.display = 'none';
-    if (manualBtn) { manualBtn.classList.add('active'); manualBtn.style.background = 'var(--accent)'; manualBtn.style.color = 'var(--bg)'; }
-    if (autoBtn) { autoBtn.classList.remove('active'); autoBtn.style.background = 'var(--panel-2)'; autoBtn.style.color = 'var(--text)'; }
-  } else if (mode === 'auto') {
-    if (manualSection) manualSection.style.display = 'none';
-    if (autoSection) autoSection.style.display = 'block';
-    if (autoBtn) { autoBtn.classList.add('active'); autoBtn.style.background = 'var(--accent)'; autoBtn.style.color = 'var(--bg)'; }
-    if (manualBtn) { manualBtn.classList.remove('active'); manualBtn.style.background = 'var(--panel-2)'; manualBtn.style.color = 'var(--text)'; }
-  }
-
-  // Refresh fuel burn UI for the new mode
-  if (typeof updateManualBurnRate === 'function') updateManualBurnRate();
-  if (typeof onBurnSpeedChange === 'function') onBurnSpeedChange();
-}
-
-// Expose globally so HTML onclick handlers work immediately
-window.switchInputMode = switchInputMode;
-
-// ════════════════════════════════════════════════
-// INITIALIZATION (deferred to DOM ready)
-// ════════════════════════════════════════════════
-document.addEventListener('DOMContentLoaded', () => {
-  switchInputMode('manual');
-  if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
-  if (typeof updatePreviews === 'function') updatePreviews();
-  if (typeof updateRealTimePreview === 'function') updateRealTimePreview();
-  if (typeof checkSaveOnLoad === 'function') checkSaveOnLoad();
-});
+if (typeof switchInputMode === 'function') switchInputMode('manual');
+if (typeof onReactorTypeChange === 'function') onReactorTypeChange();
+if (typeof updatePreviews === 'function') updatePreviews();
+if (typeof updateRealTimePreview === 'function') updateRealTimePreview();
+if (typeof checkSaveOnLoad === 'function') checkSaveOnLoad();
