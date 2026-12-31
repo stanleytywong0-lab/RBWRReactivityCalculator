@@ -1,29 +1,31 @@
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // CONSTANTS & GLOBALS
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11; 
 const GAME_SCALING = 1 / 3600; 
 
 function realSecToGameMin(realSec) { return (realSec * GAME_SECONDS_PER_REAL_SECOND) / 60; }
 function gameMinToRealSec(gameMin) { return (gameMin * 60) / GAME_SECONDS_PER_REAL_SECOND; }
 
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // REACTOR MODE CALIBRATION CONSTANTS
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
+// Balanced to prevent extreme overshoots at high power/low fuel states.
 const MODE_CONSTANTS = {
-  'ABWR': 1.38,             // Replaces Stable. Tuned for smaller vessel/faster response.
-  'Classic': 1.30,            
+  'ABWR': 1.38,             
+  'Classic': 1.25,            // Slightly reduced from 1.30 to balance high-power anchors
   'Self-Circulating': 1.20,   
   'RBMK': 1.10                
 };
 
-// ✅ Anchored to Snapshot #1 (Classic, APRM≈95.063, recirc=100%, sf must=1.00).
-// Quadratic so it is ~0 at low power but removes the vc=1.0 saturation bug at high power.
-const VOID_FLOOR_SLOPE = 0.4433;
+// ✅ BALANCED VOID FLOOR SLOPE
+// Set to 0.20 to balance Anchor 1 (100% Recirc) and Anchor 2 (90% Recirc, 73% Fuel).
+// A higher value breaks low-fuel states; a lower value breaks 100% recirc states.
+const VOID_FLOOR_SLOPE = 0.20;
 
-// ═════════════════════════════════════════════════
-// VOID COEFFICIENT CALCULATION (FIXED)
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
+// VOID COEFFICIENT CALCULATION (FIXED & BALANCED)
+// ══════════════════════════════════════════════
 function calcVoidCoeff(aprm, recirc, type) {
   const power = Math.max(0, Math.min(150, aprm)) / 100;
   const r = Math.max(0, Math.min(100, recirc)) / 100;
@@ -32,16 +34,15 @@ function calcVoidCoeff(aprm, recirc, type) {
 
   let basePenalty;
   if (type === 'ABWR') {
-    basePenalty = 0.15 * power; // V71 ABWR: stronger high-power self-braking
+    basePenalty = 0.15 * power; 
   } else if (type === 'Self-Circulating') {
-    basePenalty = 0.25 * power; // V71 Self-Circ: updated void feedback
+    basePenalty = 0.25 * power; 
   } else {
     basePenalty = 0.3 * power;  // Classic
   }
 
-  // ✅ FIX: base power penalty applies EVEN at r=1.0 (100% recirc).
-  // The old code let recircRelief cancel the entire penalty at full recirc,
-  // forcing vc=1.0 at high power and causing the 166% overshoot.
+  // ✅ FIX: Quadratic power penalty ensures vc < 1.0 at high power, even at 100% recirc.
+  // Split into "always-on" floor and "recirculation relief" to prevent saturation.
   const powerPenalty = VOID_FLOOR_SLOPE * power * power;
   const recircRelief = basePenalty * (1.0 - r);
   let vc = 1.0 - powerPenalty - recircRelief;
@@ -49,9 +50,9 @@ function calcVoidCoeff(aprm, recirc, type) {
   return Math.max(0.2, Math.min(1.0, vc));
 }
 
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // WATER DENSITY
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function calcWaterDensity(temp) {
   if (temp <= 0) return 1000;
   if (temp >= 374) return 0;
@@ -59,9 +60,9 @@ function calcWaterDensity(temp) {
   return 1000 * (1 - (t + 288.9414) * Math.pow(t - 3.9863, 2) / (508929.2 * (t + 68.12963)));
 }
 
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // CORE REACTIVITY (SomeFactors)
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, pressure) {
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
   if (type === 'RBMK' && rods >= 60 && rods <= 80) rodTerm *= 0.4;
@@ -71,7 +72,7 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
   const xenonTerm = 1.0 - (xenon01 / 4.5);
 
   let sf = 2 * rodTerm * densityTerm * fuelTerm * xenonTerm * voidCoeff;
-  sf *= (MODE_CONSTANTS[type] || 1.30);
+  sf *= (MODE_CONSTANTS[type] || 1.25);
 
   if (type === 'RBMK') {
     sf -= (recirc / 100.0) * 1.5; 
@@ -86,9 +87,9 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
   return Math.max(0.0001, sf);
 }
 
-// ════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // REACTOR PERIOD & CRITICALITY
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function reactorPeriod(sf) {
   if (Math.abs(sf - 1.0) < 0.001) return Infinity;
   const l_star = 0.05; 
@@ -111,9 +112,9 @@ function realLifeEstimate(sf) {
   return { dir, period, halfLife };
 }
 
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 // UI HELPERS
-// ═════════════════════════════════════════════════
+// ══════════════════════════════════════════════
 function getVal(id) {
   const el = document.getElementById(id);
   if (!el) return NaN;
