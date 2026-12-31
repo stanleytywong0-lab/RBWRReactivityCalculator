@@ -463,7 +463,9 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         if (isScrammed || isLowPower) {
           detectedType = 'Classic';
         } 
-        else if (data.APRM > 10 && (currentRecirc1 === 0 || currentRecirc1 == null) && (currentRecirc2 === 0 || currentRecirc2 == null)) {
+        else if (data.APRM > 10 && 
+                 (currentRecirc1 == null || parseFloat(currentRecirc1) < 1) && 
+                 (currentRecirc2 == null || parseFloat(currentRecirc2) < 1)) {
           detectedType = 'Self-Circulating';
         } else {
           detectedType = 'Classic';
