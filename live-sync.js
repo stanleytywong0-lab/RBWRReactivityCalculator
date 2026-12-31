@@ -108,7 +108,6 @@ function resolveFuelBurnMultiplier(apiValue) {
 
 function updateFuelBurnMultiplier(apiValue) {
   fuelBurnMultiplier = resolveFuelBurnMultiplier(apiValue);
-  console.log(`[Fuel Burn] API sent: ${apiValue} → Using multiplier: ${fuelBurnMultiplier.toFixed(3)}`);
 }
 
 // ════════════════════════════════════════════════
@@ -286,7 +285,6 @@ async function fetchLiveServers() {
     filterServerList();
     if (status) { status.textContent = `✅ Loaded ${allFetchedServers.length} active servers`; status.style.color = 'var(--green)'; }
   } catch (error) {
-    console.error('Fetch error:', error);
     if (status) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '📡 Refresh List'; }
@@ -367,7 +365,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     const fuelInput = document.getElementById('fuel');
     if (!fuelBurnEnabled && !lockedFields.fuel && data.EstimatedFuel !== null && data.EstimatedFuel !== undefined) {
         if (data.EstimatedFuel === 100 && parseFloat(fuelInput.value) < 50) {
-            console.warn('[Fuel Guard] Ignored API glitch: API sent 100%, keeping current value.');
+            // Ignored API glitch: API sent 100%, keeping current value.
         } else {
             fuelInput.value = data.EstimatedFuel.toFixed(2);
         }
@@ -396,7 +394,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
         finalRecirc = 0;
     }
     recircInput.value = finalRecirc.toFixed(1);
-    console.log(`[Recirc] pumpsOff=${pumpsOff} → ${finalRecirc.toFixed(1)}%`);
 
     // ✅ V71: Read Self-Circ specific fields for the Operating Map
     if (data.ReactorLevel !== null && data.ReactorLevel !== undefined) {
@@ -450,7 +447,7 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (missingFields.length > 0) { warningEl.style.display = 'block'; warningEl.innerHTML = `⚠️ <b>Live data missing for:</b> ${missingFields.join(', ')}.<br>Please enter these values manually in the input boxes.`; }
     else { warningEl.style.display = 'none'; }
 
-    // ✅ SIMPLE TYPE DETECTION (Fixed for V71 Self-Circ)
+    // ✅ SIMPLE TYPE DETECTION (Fixed: Self-Circ only when APRM > 10% AND recirc still near 0%)
     if (typeDetectionEnabled) {
       const override = document.getElementById('autoTypeOverride').value;
       const isScrammed = data['Reactor Scram State'] === true;
@@ -519,7 +516,6 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (status && !silent) { status.textContent = isAutoRefresh ? `🔄 Live updated ${unit} (Job ID: ${jobId})` : `✅ Loaded ${unit} from Job ID: ${jobId}`; status.style.color = 'var(--green)'; }
     
   } catch (error) {
-    console.error('Load error:', error);
     if (status && !silent) { status.textContent = `❌ Failed: ${error.message}`; status.style.color = 'var(--red)'; }
   }
 }
