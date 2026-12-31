@@ -578,8 +578,8 @@ document.querySelectorAll('input[name="liveUnit"]').forEach(radio => {
 function switchInputMode(mode) {
   const manualSection = document.getElementById('manualInputSection');
   const autoSection = document.getElementById('autoInputSection');
-  const manualBtn = document.getElementById('manualModeBtn');
-  const autoBtn = document.getElementById('autoModeBtn');
+  const manualBtn = document.getElementById('btnManual');
+  const autoBtn = document.getElementById('btnAuto');
 
   if (mode === 'manual') {
     if (manualSection) manualSection.style.display = 'block';
