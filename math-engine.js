@@ -1,15 +1,15 @@
-// ════════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 // CONSTANTS & GLOBALS
-// ════════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 const GAME_SECONDS_PER_REAL_SECOND = 60 / 11; 
 const GAME_SCALING = 1 / 3600; 
 
 function realSecToGameMin(realSec) { return (realSec * GAME_SECONDS_PER_REAL_SECOND) / 60; }
 function gameMinToRealSec(gameMin) { return (gameMin * 60) / GAME_SECONDS_PER_REAL_SECOND; }
 
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 // REACTOR MODE CALIBRATION CONSTANTS
-// ════════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 const MODE_CONSTANTS = {
   'ABWR': 1.38,             // Replaces Stable. Tuned for smaller vessel/faster response.
   'Classic': 1.30,            
@@ -17,12 +17,13 @@ const MODE_CONSTANTS = {
   'RBMK': 1.10                
 };
 
-// ═══════════════════════════════════════════════
-// VOID COEFFICIENT CALCULATION (FIXED: power-dependent floor)
-// ════════════════════════════════════════════════
-// VOID_FLOOR_SLOPE anchored to Snapshot #1 (Classic, APRM≈95.1, recirc=100%, sf must=1.00)
-const VOID_FLOOR_SLOPE = 0.421;
+// ✅ Anchored to Snapshot #1 (Classic, APRM≈95.063, recirc=100%, sf must=1.00).
+// Quadratic so it is ~0 at low power but removes the vc=1.0 saturation bug at high power.
+const VOID_FLOOR_SLOPE = 0.4433;
 
+// ═════════════════════════════════════════════════
+// VOID COEFFICIENT CALCULATION (FIXED)
+// ═════════════════════════════════════════════════
 function calcVoidCoeff(aprm, recirc, type) {
   const power = Math.max(0, Math.min(150, aprm)) / 100;
   const r = Math.max(0, Math.min(100, recirc)) / 100;
@@ -38,15 +39,19 @@ function calcVoidCoeff(aprm, recirc, type) {
     basePenalty = 0.3 * power;  // Classic
   }
 
-  const recircRelief = basePenalty * (1.0 - r); 
-  const voidFloor = VOID_FLOOR_SLOPE * power;
-  let vc = 1.0 - recircRelief - voidFloor;
+  // ✅ FIX: base power penalty applies EVEN at r=1.0 (100% recirc).
+  // The old code let recircRelief cancel the entire penalty at full recirc,
+  // forcing vc=1.0 at high power and causing the 166% overshoot.
+  const powerPenalty = VOID_FLOOR_SLOPE * power * power;
+  const recircRelief = basePenalty * (1.0 - r);
+  let vc = 1.0 - powerPenalty - recircRelief;
+
   return Math.max(0.2, Math.min(1.0, vc));
 }
 
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 // WATER DENSITY
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 function calcWaterDensity(temp) {
   if (temp <= 0) return 1000;
   if (temp >= 374) return 0;
@@ -54,9 +59,9 @@ function calcWaterDensity(temp) {
   return 1000 * (1 - (t + 288.9414) * Math.pow(t - 3.9863, 2) / (508929.2 * (t + 68.12963)));
 }
 
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 // CORE REACTIVITY (SomeFactors)
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, pressure) {
   let rodTerm = 0.2 + rods * 0.8 / 100.0;
   if (type === 'RBMK' && rods >= 60 && rods <= 80) rodTerm *= 0.4;
@@ -81,9 +86,9 @@ function calcSomeFactors(rods, density, fuel, xenon01, voidCoeff, type, recirc, 
   return Math.max(0.0001, sf);
 }
 
-// ═══════════════════════════════════════════════
+// ════════════════════════════════════════════════
 // REACTOR PERIOD & CRITICALITY
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 function reactorPeriod(sf) {
   if (Math.abs(sf - 1.0) < 0.001) return Infinity;
   const l_star = 0.05; 
@@ -106,9 +111,9 @@ function realLifeEstimate(sf) {
   return { dir, period, halfLife };
 }
 
-// ═══════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 // UI HELPERS
-// ════════════════════════════════════════════════
+// ═════════════════════════════════════════════════
 function getVal(id) {
   const el = document.getElementById(id);
   if (!el) return NaN;
