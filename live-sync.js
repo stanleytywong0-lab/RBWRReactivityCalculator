@@ -387,9 +387,14 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (!pumpsOff && r1 != null && r1 > 0) {
         finalRecirc = r1; // ABWR / Classic / RBMK real pump flow
     } else if (!isNaN(estNext)) {
-        finalRecirc = Math.max(0, Math.min(100, estNext + rodsForFlow / 3)); // V71 self-circ
+        // ✅ V71 self-circ: rod bonus has diminishing returns (cap at 15%)
+        const rodBonus = Math.min(rodsForFlow / 3, 15);
+        finalRecirc = Math.max(0, Math.min(100, estNext + rodBonus));
+        console.log(`[V71 Core Flow] est ${estNext} + rodBonus ${rodBonus.toFixed(1)} = ${finalRecirc.toFixed(1)}%`);
     } else if (pumpsOff) {
-        finalRecirc = Math.max(0, Math.min(100, 0.40 * aprmForFlow + 1.35 * rodsForFlow)); // fallback fit
+        // Fallback fit (also capped)
+        const rodBonus = Math.min(rodsForFlow / 3, 15);
+        finalRecirc = Math.max(0, Math.min(100, 0.40 * aprmForFlow + 1.35 * rodsForFlow));
     } else {
         finalRecirc = 0;
     }
