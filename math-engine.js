@@ -8,19 +8,22 @@ function realSecToGameMin(realSec) { return (realSec * GAME_SECONDS_PER_REAL_SEC
 function gameMinToRealSec(gameMin) { return (gameMin * 60) / GAME_SECONDS_PER_REAL_SECOND; }
 
 // ══════════════════════════════════════════════
-// CALIBRATION CONFIG
+// CALIBRATION CONFIG (NEW PHYSICS MODEL)
 // ══════════════════════════════════════════════
 // New model: sf = K * rodTerm * density^a * xenonTerm * voidCoeff
 // voidCoeff = 1 - voidPower*P^2 - voidRecirc*P*(1-r)
 // 
-// ⚠️ IMPORTANT: Run the console calibrator I gave you in the previous message!
-// Paste the output numbers into the 'Classic' row below to perfectly fit your stable anchors.
+// ⚠️ IMPORTANT: Run the console calibrator to get the exact numbers for your anchors.
 const CALIB = {
   'Classic':          { K: 1.900, a: 1.00, voidPower: 0.66, voidRecirc: 0.10 },
   'ABWR':             { K: 1.900, a: 1.00, voidPower: 0.55, voidRecirc: 0.10 }, // Placeholder
   'Self-Circulating': { K: 1.700, a: 1.00, voidPower: 0.70, voidRecirc: 0.05 }, // Placeholder
   'RBMK':             { K: 1.100, a: 1.00, voidPower: 0.30, voidRecirc: 0.00 }  // Placeholder
 };
+
+// ✅ LEGACY FALLBACK (Required to prevent crashes in ui-and-sim.js)
+// Used by the UI text and "Improvement Methods" estimates.
+const MODE_CONSTANTS = { 'Classic': 1.25, 'ABWR': 1.38, 'Self-Circulating': 1.20, 'RBMK': 1.10 };
 
 // ══════════════════════════════════════════════
 // VOID COEFFICIENT CALCULATION (RESTRUCTURED)
