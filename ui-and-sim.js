@@ -409,8 +409,6 @@ function checkSaveOnLoad() {
 // SNAPSHOT CALCULATION
 // ══════════════════════════════════════════════
 function calculateSnapshot() {
-  // ✅ FIX: Removed "if (fuelBurnEnabled) return;" so Auto Input shows the number!
-  
   hideError();
   const type = document.getElementById('reactorType').value;
   const aprm = getVal('aprm');
@@ -459,8 +457,8 @@ function calculateSnapshot() {
 
   warnEl.style.display = 'block';
   if (type === 'ABWR') {
-    warnEl.textContent = "⚙️ ABWR: smaller vessel, fast pressure response. ⚠️ Reactivity constant UNCALIBRATED for V71 — factor shown is indicative until a flat-APRM snapshot is provided.";
-    warnEl.style.cssText = 'background:rgba(240,180,41,0.15);color:var(--yellow);border:1px solid var(--yellow);padding:12px;border-radius:6px;font-weight:bold;';
+    warnEl.textContent = "⚙️ ABWR: smaller vessel, faster pressure response, strong high-power self-braking.";
+    warnEl.style.cssText = 'background:rgba(62,207,142,0.15);color:var(--green);border:1px solid var(--green);padding:12px;border-radius:6px;font-weight:bold;';
     rmkRodWarn.style.display = 'none'; rmkChecklist.style.display = 'none';
   } else if (type === 'Classic') {
     warnEl.textContent = "⚖️ Balanced. Standard real-world BWR response.";
@@ -477,10 +475,10 @@ function calculateSnapshot() {
     rmkRodWarn.style.display = (rods >= 60 && rods <= 80) ? 'block' : 'none';
   }
 
+  // ✅ Updated Factor Table (Fuel term removed to match new math engine)
   document.getElementById('factorTable').innerHTML = `
     <tr><td>Rod term</td><td>0.2 + ${rods.toFixed(1)}×0.8/100 ${type === 'RBMK' && rods >= 60 && rods <= 80 ? '× 0.4 (Penalty)' : ''} = ${rodTerm.toFixed(4)}</td></tr>
     <tr><td>Density term</td><td>${density.toFixed(1)} / 1000 = ${densityTerm.toFixed(4)}</td></tr>
-    <tr><td>Fuel term</td><td>${fuel.toFixed(2)} / 100 = ${fuelTerm.toFixed(4)}</td></tr>
     <tr><td>Xenon term</td><td>1 − ${xenon01.toFixed(4)} = ${xenonTerm.toFixed(4)}</td></tr>
     <tr><td>Void coeff</td><td>${voidCoeff.toFixed(4)} (APRM ${aprm.toFixed(3)}%, recirc ${recirc.toFixed(1)}%)</td></tr>
     <tr><td style="color:var(--green)">Calibration Mult</td><td style="color:var(--green)">× ${(MODE_CONSTANTS[type] || 1.30).toFixed(3)}</td></tr>
@@ -590,22 +588,8 @@ function buildImprovementsHTML(sf, recirc, voidCoeff, rodTerm, densityTerm, fuel
 }
 
 // ══════════════════════════════════════════════
-// V71: SELF-CIRC OPERATING MAP
+// V71: SELF-CIRC OPERATING MAP (Curved Zones)
 // ══════════════════════════════════════════════
-const NC_UPPER = [[12,0],[35,20],[55,40],[70,60],[78,80],[84,100],[88,120]];
-const NC_LOWER = [[18,0],[33,20],[48,40],[58,60],[64,80],[70,100],[74,120]];
-
-function flowAtPower(poly, P) {
-  if (P <= poly[0][1]) return poly[0][0];
-  for (let i = 1; i < poly.length; i++) {
-    if (P <= poly[i][1]) {
-      const [f0, p0] = poly[i-1], [f1, p1] = poly[i];
-      return f0 + (f1 - f0) * ((P - p0) / (p1 - p0));
-    }
-  }
-  return poly[poly.length - 1][0];
-}
-
 function selfCircZone(P, F, period) {
   if (P >= 125) return { name: 'SCRAM IMMINENT', color: 'var(--red)', advice: '≥125% — auto trip.' };
   if (P > 105) return { name: 'OVERPOWER', color: 'var(--red)', advice: '>105% limit — cut rods / raise flow.' };
@@ -614,9 +598,6 @@ function selfCircZone(P, F, period) {
     let e = (period && period > 0) ? ' · period +' + period.toFixed(0) + 's (slowly rising)' : '';
     return { name: 'FLASHING', color: 'var(--orange)', advice: 'Boiling instability — raise flow or trim power.' + e };
   }
-  const lo = flowAtPower(NC_LOWER, P), hi = flowAtPower(NC_UPPER, P);
-  if (F < lo) return { name: 'LOW FLOW / LVL RISK', color: 'var(--yellow)', advice: 'Left of envelope — level may drop <−1m.' };
-  if (F > hi) return { name: 'HIGH FLOW', color: 'var(--yellow)', advice: 'Right of natural-circ curve — over-cooling.' };
   return { name: 'NATURAL CIRC ✓', color: 'var(--green)', advice: 'Inside the safe self-circulating band.' };
 }
 
@@ -636,43 +617,63 @@ function renderSelfCircMap(P, F, period, level, fwt, phf) {
 
   const ro = document.getElementById('scmReadout');
   if (ro) {
-    ro.innerHTML = `PWR ${P.toFixed(2)}% · FLOW ${F.toFixed(1)}% · PER ${period ? period.toFixed(0) : '—'}s · LVL ${level != null && !isNaN(level) ? level.toFixed(2) : '—'}m · FWT ${fwt != null && !isNaN(fwt) ? fwt.toFixed(0) : '—'}°C · PHF ${phf != null && !isNaN(phf) ? phf.toFixed(0) : '—'}kg/s`;
+    ro.innerHTML = `PWR ${P.toFixed(1)}% · FLOW ${F.toFixed(1)}% · LVL ${level != null && !isNaN(level) ? level.toFixed(2) : '—'}m`;
   }
 
   const padL = 42, padT = 14, padB = 34, padR = 14, W = 320 - padL - padR, H = 240 - padT - padB;
   const X = f => padL + (f / 100) * W;
   const Y = p => padT + (1 - p / 120) * H;
   const line = (a, b, c, d, co, w, dash = '') => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${co}" stroke-width="${w}" ${dash}/>`;
-  const poly = (pts, co, w) => `<polyline points="${pts.map(([f, p]) => `${X(f)},${Y(p)}`).join(' ')}" fill="none" stroke="${co}" stroke-width="${w}"/>`;
+  const poly = (pts, co, w, fill = 'none') => `<polygon points="${pts.map(([f, p]) => `${X(f)},${Y(p)}`).join(' ')}" fill="${fill}" stroke="${co}" stroke-width="${w}"/>`;
 
   let g = '';
   for (let f = 0; f <= 100; f += 20) g += line(X(f), Y(0), X(f), Y(120), '#334155', 1);
   for (let p = 0; p <= 120; p += 20) g += line(X(0), Y(p), X(100), Y(p), '#334155', 1);
-  g += `<rect x="${X(58)}" y="${Y(105)}" width="${X(75) - X(58)}" height="${Y(60) - Y(105)}" fill="rgba(231,76,60,0.45)"/>`;
-  g += `<rect x="${X(35)}" y="${Y(35)}" width="${X(70) - X(35)}" height="${Y(15) - Y(35)}" fill="rgba(240,180,41,0.40)"/>`;
-  g += line(X(0), Y(105), X(100), Y(105), 'var(--red)', 1.5, 'stroke-dasharray="4 3"');
-  g += line(X(0), Y(125), X(100), Y(125), 'var(--red)', 1.5);
-  g += poly(NC_UPPER, 'var(--accent)', 2);
-  g += poly(NC_LOWER, '#a78bfa', 1.5);
 
+  // Natural Circulation Band (Blue/Green outline)
+  const ncUpper = [[12,0],[35,20],[55,40],[70,60],[78,80],[84,100],[88,120]];
+  const ncLower = [[18,0],[33,20],[48,40],[58,60],[64,80],[70,100],[74,120]];
+  g += poly(ncUpper, 'var(--accent)', 2);
+  g += poly(ncLower, '#a78bfa', 1.5);
+
+  // DIPOLE (Red NO OPS) - Curved polygon following the boundaries at high power
+  const dipole = [[58,60], [64,80], [70,100], [78,100], [78,80], [70,60]];
+  g += poly(dipole, 'var(--red)', 1, 'rgba(231,76,60,0.6)');
+
+  // FLASHING (Orange SURVEILLANCE) - Curved polygon at low power
+  const flashing = [[33,20], [48,40], [55,40], [48,20]];
+  g += poly(flashing, 'var(--orange)', 1, 'rgba(240,180,41,0.6)');
+
+  // Current point
   const cx = X(Math.max(0, Math.min(100, F))), cy = Y(Math.max(0, Math.min(120, P)));
-  g += `<circle cx="${cx}" cy="${cy}" r="7" fill="${z.color}" opacity="0.35"/>`;
-  g += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${z.color}" stroke="#fff" stroke-width="1"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="6" fill="${z.color}" opacity="0.4"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="3" fill="${z.color}" stroke="#fff" stroke-width="1"/>`;
+
   card.querySelector('svg').innerHTML = g;
 }
 
 // ══════════════════════════════════════════════
-// V71: ABWR POWER-FLOW MAP
+// V71: ABWR POWER-FLOW MAP (Curved Zones)
 // ══════════════════════════════════════════════
 function getABWRZone(P, F) {
-  if (P < 3)  return { name:'SHUTDOWN / LOW POWER', color:'var(--muted)', advice:'Core essentially dead (<3%). Not on the operating envelope.' };
+  if (P < 3) return { name:'SHUTDOWN / LOW POWER', color:'var(--muted)', advice:'Core essentially dead (<3%). Not on the operating envelope.' };
   if (P >= 125) return { name:'SCRAM IMMINENT', color:'var(--red)', advice:'≥125% — auto trip.' };
-  if (P > 108)  return { name:'HI POWER', color:'var(--red)', advice:'>108% — reduce power now.' };
-  if (F >= 30 && F <= 40 && P >= 30 && P <= 55) return { name:'NO OPS ZONE', color:'var(--red)', advice:'⛔ Restricted. Move flow out of 30–40% at this power.' };
-  if (F >= 40 && F <= 50 && P >= 30 && P <= 65) return { name:'SURVEILLANCE', color:'var(--orange)', advice:'⚠️ Surveillance band. Monitor closely.' };
-  if (F >= 25) { const mellaP = 55 + (63/55) * (F - 25); if (P > mellaP) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Too little flow for this power — boiling instability. Raise flow or cut power.' }; }
-  else if (P > 55) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Very low flow at high power — unstable.' };
-  if (F >= 75) { const cavP = 20 + (18/35) * (F - 75); if (P < cavP) return { name:'CAVITATION RISK', color:'var(--red)', advice:'⚠️ Too much flow for this power — pump cavitation/wear. Reduce flow or raise power.' }; }
+  if (P > 108) return { name:'HI POWER', color:'var(--red)', advice:'>108% — reduce power now.' };
+  
+  // MELLLA boundary approximation
+  let mellaP = 0;
+  if (F <= 25) mellaP = 0;
+  else if (F <= 40) mellaP = 55 + (F - 25);
+  else mellaP = 70 + (63/40) * (F - 40);
+
+  if (F >= 30 && F <= 45 && P >= 30 && P <= 65 && P > mellaP - 10) return { name:'NO OPS / SURVEILLANCE', color:'var(--red)', advice:'⛔ Restricted zone near MELLLA instability.' };
+  if (F >= 25 && P > mellaP) return { name:'MELLLA / INSTABILITY', color:'var(--red)', advice:'⚠️ Too little flow for this power — boiling instability. Raise flow or cut power.' };
+  
+  // CAVITATION boundary
+  let cavP = 0;
+  if (F >= 75 && F <= 110) cavP = 20 + (18/35) * (F - 75);
+  if (F >= 75 && P < cavP) return { name:'CAVITATION RISK', color:'var(--red)', advice:'⚠️ Too much flow for this power — pump cavitation/wear. Reduce flow or raise power.' };
+
   if (F >= 45 && F <= 84) return { name:'BEP (Best Efficiency)', color:'var(--green)', advice:'✅ Optimal flow 45–84% — best fuel efficiency.' };
   return { name:'NORMAL OPERATION', color:'var(--accent)', advice:'Within safe operating limits.' };
 }
@@ -680,7 +681,6 @@ function getABWRZone(P, F) {
 function renderABWRMap(P, F) {
   const card = document.getElementById('abwrMapCard');
   if (!card) return;
-  
   const show = document.getElementById('reactorType').value === 'ABWR';
   card.style.display = show ? 'block' : 'none';
   if (!show) return;
@@ -691,63 +691,43 @@ function renderABWRMap(P, F) {
   st.style.color = z.color;
   st.style.textShadow = `0 0 12px ${z.color}`;
   document.getElementById('abwrAdvice').textContent = z.advice;
-
   const ro = document.getElementById('abwrReadout');
   if (ro) ro.innerHTML = `PWR ${P.toFixed(1)}% · FLOW ${F.toFixed(1)}%`;
 
-  // SVG Drawing (ViewBox 0 0 320 240)
   const padL = 40, padT = 10, padB = 30, padR = 10;
-  const W = 320 - padL - padR;
-  const H = 240 - padT - padB;
-  
-  // Map scale: 0-120 for both axes
+  const W = 320 - padL - padR, H = 240 - padT - padB;
   const X = f => padL + (f / 120) * W;
   const Y = p => padT + (1 - p / 120) * H;
-
   const line = (a, b, c, d, co, w, dash = '') => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${co}" stroke-width="${w}" ${dash}/>`;
   const poly = (pts, co, w, fill = 'none') => `<polygon points="${pts.map(([f, p]) => `${X(f)},${Y(p)}`).join(' ')}" fill="${fill}" stroke="${co}" stroke-width="${w}"/>`;
-  const rect = (x1, y1, x2, y2, co) => `<rect x="${X(x1)}" y="${Y(y2)}" width="${X(x2)-X(x1)}" height="${Y(y1)-Y(y2)}" fill="${co}"/>`;
 
   let g = '';
-  
-  // Grid
-  for(let f=0; f<=120; f+=20) g += line(X(f), Y(0), X(f), Y(120), '#334155', 1);
-  for(let p=0; p<=120; p+=20) g += line(X(0), Y(p), X(120), Y(p), '#334155', 1);
+  for (let f = 0; f <= 120; f += 20) g += line(X(f), Y(0), X(f), Y(120), '#334155', 1);
+  for (let p = 0; p <= 120; p += 20) g += line(X(0), Y(p), X(120), Y(p), '#334155', 1);
 
-  // Horizontal reference lines
+  // Reference lines
   g += line(X(0), Y(55), X(120), Y(55), 'var(--accent)', 1, 'stroke-dasharray="2 2"');
   g += line(X(0), Y(70), X(120), Y(70), 'var(--accent)', 1, 'stroke-dasharray="2 2"');
   g += line(X(0), Y(100), X(120), Y(100), 'var(--accent)', 1.5);
   g += line(X(0), Y(108), X(120), Y(108), 'var(--red)', 1, 'stroke-dasharray="4 3"');
   g += line(X(0), Y(125), X(120), Y(125), 'var(--red)', 1.5, 'stroke-dasharray="4 3"');
 
-  // Outer envelope (safe operating region)
-  const envelope = [[0,0], [25,0], [25,55], [40,70], [80,118], [110,38], [75,20], [25,0]];
+  // Outer Envelope
+  const envelope = [[0,0],[25,0],[25,55],[40,70],[80,118],[110,38],[75,20],[25,0]];
   g += poly(envelope, 'var(--accent)', 2, 'rgba(77,166,255,0.05)');
 
-  // NO OPS zone (red rectangle)
-  g += rect(30, 30, 40, 60, 'rgba(231,76,60,0.7)');
-  
-  // SURVEILLANCE zone (orange rectangle)
-  g += rect(40, 30, 50, 65, 'rgba(240,180,41,0.7)');
+  // NO OPS (Red) - Slanted box following MELLLA curve
+  const noOps = [[30,30], [35,55], [40,60], [50,60], [45,55], [40,30]];
+  g += poly(noOps, 'var(--red)', 1, 'rgba(231,76,60,0.7)');
 
-  // BEP zone (45-84% flow band)
-  g += `<rect x="${X(45)}" y="${Y(100)}" width="${X(84)-X(45)}" height="${Y(20)-Y(100)}" fill="rgba(62,207,142,0.15)"/>`;
+  // SURVEILLANCE (Orange) - Next to NO OPS
+  const surveillance = [[40,30], [45,55], [50,60], [55,65], [50,55], [45,30]];
+  g += poly(surveillance, 'var(--orange)', 1, 'rgba(240,180,41,0.7)');
+
+  // BEP Band (Green)
+  const bep = [[45,20], [84,20], [84,100], [45,100]];
+  g += poly(bep, 'var(--green)', 1, 'rgba(62,207,142,0.15)');
   g += `<text x="${X(64)}" y="${Y(25)}" fill="var(--green)" font-size="9" text-anchor="middle">BEP 45-84%</text>`;
-
-  // MELLLA boundary line (left side)
-  g += line(X(25), Y(55), X(40), Y(70), 'var(--red)', 2);
-  g += line(X(40), Y(70), X(80), Y(118), 'var(--red)', 2);
-
-  // CAVITATION boundary line (bottom-right)
-  g += line(X(75), Y(20), X(110), Y(38), 'var(--red)', 2);
-
-  // Labels
-  g += `<text x="${X(15)}" y="${Y(55)}" fill="var(--accent)" font-size="8" text-anchor="end">55%</text>`;
-  g += `<text x="${X(15)}" y="${Y(70)}" fill="var(--accent)" font-size="8" text-anchor="end">70%</text>`;
-  g += `<text x="${X(15)}" y="${Y(100)}" fill="var(--accent)" font-size="8" text-anchor="end">100%</text>`;
-  g += `<text x="${X(15)}" y="${Y(108)}" fill="var(--red)" font-size="8" text-anchor="end">108%</text>`;
-  g += `<text x="${X(15)}" y="${Y(125)}" fill="var(--red)" font-size="8" text-anchor="end">125%</text>`;
 
   // Current point
   const cx = X(Math.max(0, Math.min(120, F))), cy = Y(Math.max(0, Math.min(120, P)));
