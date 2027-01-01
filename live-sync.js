@@ -302,7 +302,7 @@ function loadSelectedServer() {
 }
 
 // ══════════════════════════════════════════════
-// CORE LOAD STATE (V71 EXPONENTIAL FIT)
+// CORE LOAD STATE (V71 ABWR & SELF-CIRC FLOW)
 // ══════════════════════════════════════════════
 async function loadServerState(jobId, unit = 'Unit1', silent = false) {
   const status = document.getElementById('serverStatus');
@@ -376,22 +376,38 @@ async function loadServerState(jobId, unit = 'Unit1', silent = false) {
     if (data['Reactor Temp'] !== null) document.getElementById('temp').value = data['Reactor Temp'].toFixed(1);
     if (data['Avg. Rod'] !== null) document.getElementById('rods').value = data['Avg. Rod'].toFixed(2);
 
-    // ✅ V71 RECIRC — use real pumps when running, APRM-fit when pumps off
+    // ✅ V71 RECIRC — different formulas for different reactor types
     const recircInput = document.getElementById('recirc');
     const r1 = data.Recirc1;
     const r2 = data.Recirc2;
     const aprmForFlow = parseFloat(data.APRM) || 0;
+    const fuelForFlow = parseFloat(data.EstimatedFuel) || 100;
     const pumpsOff = (r1 == null || r1 === 0) && (r2 == null || r2 === 0);
     let finalRecirc;
 
     if (!pumpsOff && r1 != null && r1 > 0) {
-        finalRecirc = r1; // ABWR / Classic / RBMK real pump flow
+        // Check reactor type to decide formula
+        const currentType = document.getElementById('reactorType').value;
+        
+        if (currentType === 'ABWR') {
+            // ✅ ABWR: Core flow limited by power and fuel
+            // Formula: Recirc1 × (APRM/100) × √(Fuel/100)
+            finalRecirc = r1 * (aprmForFlow / 100) * Math.sqrt(fuelForFlow / 100);
+            finalRecirc = Math.max(0, Math.min(100, finalRecirc));
+            console.log(`[ABWR Core Flow] ${r1} × ${aprmForFlow/100} × √${fuelForFlow/100} = ${finalRecirc.toFixed(1)}%`);
+        } else if (currentType === 'Self-Circulating') {
+            // ✅ Self-Circ: Exponential fit based on stable anchors
+            finalRecirc = 100 - 74 * Math.exp(-0.0283 * aprmForFlow);
+            finalRecirc = Math.max(0, Math.min(100, finalRecirc));
+            console.log(`[Self-Circ Core Flow] Exponential fit: ${finalRecirc.toFixed(1)}%`);
+        } else {
+            // Classic / RBMK: Use pump speed directly
+            finalRecirc = r1;
+        }
     } else if (pumpsOff) {
-        // ✅ V71 Self-Circ: Exponential fit based on stable anchors
-        // 20% APRM -> 58%, 48% -> 81%, 92% -> 93%, 95% -> 97%
+        // Pumps off (Self-Circ at low power or shutdown)
         finalRecirc = 100 - 74 * Math.exp(-0.0283 * aprmForFlow);
         finalRecirc = Math.max(0, Math.min(100, finalRecirc));
-        console.log(`[V71 Core Flow] APRM exponential fit: ${finalRecirc.toFixed(1)}%`);
     } else {
         finalRecirc = 0;
     }
